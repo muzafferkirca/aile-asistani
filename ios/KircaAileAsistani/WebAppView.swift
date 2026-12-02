@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import WebKit
 
 struct WebAppView: UIViewRepresentable {
@@ -15,6 +16,29 @@ struct WebAppView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()
+        config.userContentController.add(context.coordinator, name: "aileNotify")
+        config.userContentController.addUserScript(
+            WKUserScript(
+                source: """
+                window.AileNative = {
+                  available: true,
+                  requestPermission: function () {
+                    window.webkit.messageHandlers.aileNotify.postMessage({ action: "request" });
+                  },
+                  notify: function (title, body, kind) {
+                    window.webkit.messageHandlers.aileNotify.postMessage({
+                      action: "show",
+                      title: String(title || "Aile Asistanı"),
+                      body: String(body || ""),
+                      kind: String(kind || "genel")
+                    });
+                  }
+                };
+                """,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+        )
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -23,19 +47,58 @@ struct WebAppView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.95, green: 0.94, blue: 0.91, alpha: 1)
+        context.coordinator.webView = webView
         context.coordinator.load(into: webView)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        weak var webView: WKWebView?
+
         func load(into webView: WKWebView) {
             guard let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") else {
                 webView.loadHTMLString("<p>Aile Asistanı arayüzü pakette bulunamadı.</p>", baseURL: nil)
                 return
             }
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "aileNotify",
+                  let body = message.body as? [String: Any],
+                  let action = body["action"] as? String
+            else { return }
+
+            if action == "request" {
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                    DispatchQueue.main.async {
+                        let note = granted ? "İzin verildi." : "İzin verilmedi."
+                        self.webView?.evaluateJavaScript(
+                            "var n=document.getElementById('permitNote'); if(n) n.textContent=\(Self.jsString(note));"
+                        )
+                    }
+                }
+                return
+            }
+
+            if action == "show" {
+                let title = body["title"] as? String ?? "Aile Asistanı"
+                let text = body["body"] as? String ?? ""
+                let kind = body["kind"] as? String ?? "genel"
+                let content = UNMutableNotificationContent()
+                content.title = title
+                content.body = text
+                content.sound = .default
+                content.threadIdentifier = kind
+                let request = UNNotificationRequest(
+                    identifier: "aile-\(kind)-\(UUID().uuidString)",
+                    content: content,
+                    trigger: nil
+                )
+                UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+            }
         }
 
         func webView(
@@ -71,6 +134,11 @@ struct WebAppView: UIViewRepresentable {
             decisionHandler: @escaping (WKPermissionDecision) -> Void
         ) {
             decisionHandler(.grant)
+        }
+
+        private static func jsString(_ value: String) -> String {
+            let data = try? JSONSerialization.data(withJSONObject: value, options: [])
+            return data.flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
         }
     }
 }

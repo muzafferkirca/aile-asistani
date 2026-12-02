@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Aile Asistanı">
+<meta name="theme-color" content="#f3efe8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Aile Asistanı</title>
+<style>
+  :root {
+    --ink: #1c1917;
+    --muted: #6b645c;
+    --line: #e6e0d6;
+    --paper: #f3efe8;
+    --card: #fffcf8;
+    --accent: #2a6b5d;
+    --nehir: #2a6b5d;
+    --eren: #c47a32;
+    --danger: #9a3b32;
+    --field: #ffffff;
+    --on-accent: #ffffff;
+    --nav-bg: #ffffff;
+    --nav-ink: #6b645c;
+    --chip: var(--accent);
+    --on-chip: #ffffff;
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  header { padding: calc(14px + var(--safe-top)) 20px 0; }
+  main { flex: 1; overflow: auto; padding: 8px 20px 16px; }
+  h1 { font-size: 32px; line-height: 1.1; margin: 8px 0; }
+  h2 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+  p { color: var(--muted); line-height: 1.45; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .grow { flex: 1; min-width: 0; }
+  .title { font-weight: 650; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .dot { width: 10px; height: 10px; border-radius: 99px; flex: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 0; background: none; }
+  .primary, .ghost { width: 100%; border-radius: 12px; padding: 16px; margin-top: 16px; }
+  .primary { background: var(--accent); color: var(--on-accent); }
+  .ghost { border: 1px solid var(--line); background: transparent; color: var(--ink); }
+  .text { display: block; color: var(--accent); padding: 14px 0; margin-top: 4px; }
+  .danger { color: var(--danger); }
+  input, select, textarea { width: 100%; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 8px; }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+  nav { display: flex; gap: 4px; margin: 0 12px calc(10px + var(--safe-bottom)); padding: 8px; background: var(--nav-bg); border-radius: 32px; box-shadow: 0 10px 28px rgba(28, 25, 23, .12); }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; padding: 8px 2px; border-radius: 22px; color: var(--nav-ink); font-size: 10px; font-weight: 650; }
+  nav button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav button .pip { width: 4px; height: 4px; border-radius: 99px; background: transparent; }
+  nav button.on { background: var(--chip); color: var(--on-chip); }
+  nav button.on .pip { background: var(--on-chip); }
+  .center { min-height: 70dvh; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .mark { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 22px; overflow: hidden; }
+  .mark img { width: 100%; height: 100%; display: block; }
+  .dots { display: flex; gap: 6px; justify-content: center; margin: 18px 0; }
+  .dots i { width: 7px; height: 7px; border-radius: 99px; background: #d5cec3; }
+  .dots i.on { background: var(--accent); }
+  .check { width: 28px; height: 28px; border-radius: 99px; border: 1px solid var(--line); }
+  html[data-theme="dark"] {
+    --ink: #f4efe8;
+    --muted: #c8c0b6;
+    --line: #3a342e;
+    --paper: #171512;
+    --card: #24201c;
+    --field: #2e2925;
+    --nav-bg: #11100e;
+    --nav-ink: #d9d3cb;
+    --chip: #2a6b5d;
+    --on-chip: #ffffff;
+    color-scheme: dark;
+  }
+  html[data-theme="violet"] {
+    --ink: #241b4a;
+    --muted: #5c567f;
+    --line: #e6e2f6;
+    --paper: #e7e9f8;
+    --card: #ffffff;
+    --field: #ffffff;
+    --accent: #3a2d86;
+    --nav-bg: #3a2d86;
+    --nav-ink: #f4f1ff;
+    --chip: #ffffff;
+    --on-chip: #3a2d86;
+  }
+  html[data-theme="violet"] .card { border: 0; border-radius: 22px; }
+  html[data-theme="violet"] .primary { border-radius: 16px; }
+  textarea { min-height: 88px; font: inherit; }
+  .avatar, .hero-photo { background: var(--line); object-fit: cover; }
+  .avatar { width: 48px; height: 48px; border-radius: 16px; }
+  .hero-photo { width: 100%; height: 190px; border-radius: 22px; display: block; }
+  .photo-btn { position: relative; display: block; padding: 0; width: 100%; border-radius: 22px; overflow: hidden; }
+  .hero-photo.empty { display: grid; place-items: center; color: var(--muted); }
+  .cap { position: absolute; left: 16px; right: 16px; bottom: 14px; background: white; color: #241b4a; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 650; text-align: center; }
+  .crop-layer { position: fixed; inset: 0; z-index: 30; background: #141218; color: white; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px calc(16px + var(--safe-bottom)); }
+  .crop-stage { position: relative; flex: 1; overflow: hidden; border-radius: 22px; touch-action: none; background: #000; }
+  .crop-stage img { position: absolute; max-width: none; user-select: none; pointer-events: none; }
+  .crop-box { position: absolute; border: 2px solid #fff; border-radius: 22px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .5); touch-action: none; }
+  .nudge { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .crop-layer .mini { width: auto; margin: 0; padding: 12px 8px; border-radius: 14px; border: 1px solid rgba(255,255,255,.35); color: #fff; background: transparent; }
+  .temp { font-size: 40px; line-height: 1; font-weight: 700; }
+  .temp-row { display: flex; align-items: center; gap: 10px; }
+  .sky { font-size: 28px; line-height: 1; }
+  .wear { padding-top: 8px; }
+  .crop-layer .ghost { color: white; border-color: rgba(255,255,255,.35); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; text-align: center; padding: 12px 4px; }
+  .stat b { display: block; color: var(--accent); font-size: 22px; }
+  html[data-text="large"] { font-size: 18px; }
+  .term-switch { display: flex; gap: 8px; }
+  .term-switch button { flex: 1; margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .term-switch button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+  .link { width: 100%; text-align: left; }
+  .thread { max-height: 48dvh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 82%; border-radius: 18px; padding: 10px 12px; }
+  .bubble.mine { margin-left: auto; background: var(--accent); color: var(--on-accent); }
+  .bubble.theirs { background: var(--card); border: 1px solid var(--line); }
+  .bubble .meta { color: inherit; opacity: .8; }
+  .bubble audio { width: 100%; margin-top: 6px; }
+  .composer { display: flex; gap: 8px; align-items: center; }
+  .composer input { flex: 1; margin: 0; }
+  .composer .primary, .composer .ghost { width: auto; margin: 0; padding: 14px 16px; }
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const KEY = "aile-asistani";
+const tabs = [["bugun","Bugün"],["aile","Aile"],["takvim","Takvim"],["benim","Benim"],["diger","Diğer"]];
+const tabIcons = {
+  bugun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M3 12h2.2M18.8 12H21M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/></svg>',
+  aile: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.1"/><circle cx="16" cy="8" r="2.1"/><path d="M4.2 18.2c.7-2.5 2.3-3.7 3.8-3.7s3.1 1.2 3.8 3.7M12.2 18.2c.7-2.5 2.3-3.7 3.8-3.7s3.1 1.2 3.8 3.7"/></svg>',
+  takvim: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10h16"/></svg>',
+  benim: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6 19c1.1-2.7 3.1-4 6-4s4.9 1.3 6 4"/></svg>',
+  diger: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>'
+};
+const intro = [
+  ["Bugün", "Günün görevleri, ödevleri ve yaklaşan saat tek ekranda."],
+  ["Ortak ve kişisel", "Çocukların işi iki ebeveynde durur. Kişisel hatırlatma yalnızca bu telefonda kalır."],
+  ["Çocuk modu", "Çocuk kendi görevini işaretler. Kayıtlar bu telefonda saklanır."]
+];
+
+const types = {
+  rutin: "Rutin",
+  odev: "Ödev",
+  kisisel: "Kişisel",
+  egitim: "Eğitim",
+  saglik: "Sağlık"
+};
+const sounds = [["varsayilan", "Varsayılan"], ["yumusak", "Yumuşak"], ["alarm", "Alarm"], ["yok", "Sessiz"]];
+const shakes = [["acik", "Açık"], ["kapali", "Kapalı"]];
+
+function typePref() {
+  return { on: true, sound: "varsayilan", vibrate: "acik", before: 10 };
+}
+
+function defaults() {
+  const settings = {
+    theme: "light",
+    text: "normal",
+    notify: true,
+    quietStart: "22:00",
+    quietEnd: "07:00",
+    types: {}
+  };
+  Object.keys(types).forEach((key) => { settings.types[key] = typePref(); });
+  settings.types.saglik.sound = "alarm";
+  settings.types.kisisel.vibrate = "kapali";
+  return {
+    intro: 0,
+    seenIntro: false,
+    email: "",
+    screen: "bugun",
+    childMode: null,
+    unlocked: false,
+    pin: {},
+    settings,
+    children: [
+      { id: "nehir", name: "Nehir", birth: "2015-10-04", grade: "6. sınıf", school: "Çekmeköy Merkez Ortaokul", color: "#2a6b5d" },
+      { id: "eren", name: "Eren", birth: "2020-01-04", grade: "1. sınıf", school: "Kemal Türkler İlkokulu", color: "#c47a32" }
+    ],
+    routines: [
+      { id: "r1", childId: "nehir", title: "Uyanma ve hazırlık", time: "07:10" },
+      { id: "r2", childId: "nehir", title: "İngilizce çalışma", time: "16:30" },
+      { id: "r3", childId: "eren", title: "Okuma çalışması", time: "19:00" },
+      { id: "r4", childId: "eren", title: "Uyku hazırlığı", time: "21:00" }
+    ],
+    tasks: [
+      { id: "t1", title: "Ödev kontrolü", childId: "nehir", time: "17:00", done: false, scope: "aile", kind: "odev" },
+      { id: "t2", title: "Okuma çalışması", childId: "eren", time: "19:00", done: false, scope: "aile", kind: "rutin" }
+    ],
+    homework: [
+      { id: "h1", title: "Kesirler", childId: "nehir", lesson: "Matematik", due: "2026-11-28", done: false }
+    ],
+    events: [
+      { id: "e1", title: "Çanta kontrolü", when: "Yarın · 21:00" }
+    ],
+    reminders: [],
+    suggestions: [],
+    asks: [],
+    plans: []
+  };
+}
+
+function load() {
+  const base = defaults();
+  const saved = localStorage.getItem(KEY);
+  if (!saved) return base;
+  const data = JSON.parse(saved);
+  const merged = Object.assign({}, base, data);
+  merged.settings = Object.assign({}, base.settings, data.settings || {});
+  merged.settings.types = {};
+  Object.keys(base.settings.types).forEach((key) => {
+    merged.settings.types[key] = Object.assign({}, base.settings.types[key], data.settings && data.settings.types ? data.settings.types[key] : {});
+  });
+  merged.children = (data.children || base.children).map((item) => Object.assign({ notes: "", photo: "", exams: [] }, item));
+  merged.suggestions = data.suggestions || [];
+  merged.asks = data.asks || [];
+  merged.plans = data.plans || [];
+  return merged;
+}
+let state = load();
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+}
+function localDate(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+function wordLines(text, count) {
+  let lines = String(text || "").split(/\n+/).map((line) => line.replace(/^\s*\d+[\).\-\s]+/, "").trim()).filter(Boolean);
+  if (lines.length < 3) lines = String(text || "").split(/[,;]+/).map((line) => line.trim()).filter(Boolean);
+  return lines.slice(0, count);
+}
+let wordDraft = null;
+
+function hideKeyboard() {
+  const active = document.activeElement;
+  if (active && typeof active.blur === "function") active.blur();
+}
+
+async function askAI(question) {
+  try {
+    const response = await fetch("/api/sor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    if (response.ok) {
+      const data = await response.json();
+      if (data.answer) return String(data.answer).slice(0, 1200);
+    }
+  } catch (error) { /* yerelde veya uygulamada doğrudan bağlanır */ }
+  const response = await fetch("https://text.pollinations.ai/openai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "openai-fast",
+      messages: [
+        {
+          role: "system",
+          content: "Sen Aile Asistanı içindeki kısa Türkçe yardımcısın. Ebeveyne pratik, sade cevap ver. İlaç dozu önerme ve değiştirme. Çocuk adı, okul adı veya sağlık bilgisi isteme. En fazla 8 cümle yaz."
+        },
+        { role: "user", content: question }
+      ]
+    })
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    const wait = response.headers.get("retry-after");
+    throw new Error(response.status === 402 || response.status === 429
+      ? `Ücretsiz sınır doldu. ${wait ? wait + " sn sonra tekrar dene." : "Biraz sonra tekrar dene."}`
+      : "Cevap alınamadı.");
+  }
+  try {
+    const data = JSON.parse(text);
+    const answer = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    return String(answer || "Cevap boş geldi.").slice(0, 1200);
+  } catch (error) {
+    return text.slice(0, 1200);
+  }
+}
+
+function localHatMessages() {
+  try { return JSON.parse(localStorage.getItem("aile-hat") || "[]"); } catch (error) { return []; }
+}
+
+function saveLocalHat(messages) {
+  localStorage.setItem("aile-hat", JSON.stringify(messages.slice(-80)));
+}
+
+async function createWords(grade, count) {
+  const question = `${grade} müfredatına uygun ${count} İngilizce kelime yaz. Bu sınıfın dersinde geçen kelimeler olsun. Her satır yalnızca "kelime - Türkçe" biçiminde olsun. Başka cümle yazma.`;
+  const answer = await askAI(question);
+  const words = wordLines(answer, count);
+  if (words.length < 3) throw new Error("Liste kısa geldi. Bir kez daha dene.");
+  return words;
+}
+function duePlans() {
+  const now = new Date();
+  const today = localDate(now);
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  let changed = false;
+  (state.plans || []).forEach((plan) => {
+    if (!plan.active || plan.doneOn === today || plan.askedOn === today) return;
+    const [hour, minute] = String(plan.time || "19:00").split(":").map(Number);
+    if (minutes < hour * 60 + minute) return;
+    plan.askedOn = today;
+    changed = true;
+    const person = child(plan.childId);
+    const sample = (plan.words || []).slice(0, 3).join(", ");
+    ping("egitim", plan.title, `${person ? person.name : "Çocuk"} · ${plan.time}${sample ? " · " + sample : ""}`);
+  });
+  if (!changed) return;
+  const typing = document.activeElement && /input|textarea|select/i.test(document.activeElement.tagName);
+  if (!typing && ((state.screen || "bugun") === "bugun" || state.childMode)) render();
+  else save();
+}
+function planCard(plan, allowRemove) {
+  const person = child(plan.childId);
+  const done = plan.doneOn === localDate();
+  const words = (plan.words || []).map((word) => `<div class="meta">${esc(word)}</div>`).join("");
+  const fresh = plan.kind === "kelime" && Date.now() - (plan.generatedAt || 0) > 6 * 24 * 60 * 60 * 1000;
+  return `<div class="card">
+    <div class="row"><span class="dot" style="background:${person ? person.color : "var(--accent)"}"></span><div class="grow"><div class="title">${esc(plan.title)}</div><div class="meta">${person ? esc(person.name) : "Çocuk"} · ${plan.cadence === "haftalik" ? "Her akşam" : "Her gün"} · ${esc(plan.time)}${done ? " · bugün bitti" : ""}</div></div><button class="check ${done ? "on" : ""}" data-plan="${plan.id}"></button></div>
+    ${words}
+    ${fresh ? `<button class="text" data-refresh="${plan.id}">Yeni haftanın kelimelerini oluştur</button>` : ""}
+    ${allowRemove ? `<button class="text" data-drop="${plan.id}">Programı kapat</button>` : ""}
+  </div>`;
+}
+function child(id) { return state.children.find((item) => item.id === id); }
+function age(iso) {
+  const birth = new Date(iso + "T00:00:00");
+  const now = new Date();
+  let years = now.getFullYear() - birth.getFullYear();
+  const month = now.getMonth() - birth.getMonth();
+  if (month < 0 || (month === 0 && now.getDate() < birth.getDate())) years -= 1;
+  return years;
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function applyLook() {
+  document.documentElement.dataset.theme = state.settings.theme;
+  document.documentElement.dataset.text = state.settings.text;
+  const bar = { light: "#f3efe8", violet: "#e7e9f8", dark: "#171512" };
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = bar[state.settings.theme] || bar.light;
+}
+function quietNow() {
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const toMin = (value) => {
+    const [hour, minute] = value.split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  const start = toMin(state.settings.quietStart);
+  const end = toMin(state.settings.quietEnd);
+  if (start === end) return false;
+  if (start < end) return minutes >= start && minutes < end;
+  return minutes >= start || minutes < end;
+}
+async function ping(kind, title, body) {
+  const pref = state.settings.types[kind];
+  if (!state.settings.notify || !pref || !pref.on || quietNow()) return "sessiz";
+  if (pref.vibrate === "acik" && navigator.vibrate) navigator.vibrate(pref.sound === "alarm" ? [180, 70, 180] : 80);
+  if (window.AileNative && window.AileNative.available) {
+    window.AileNative.notify(title, body, kind);
+    return "gitti";
+  }
+  if (!("Notification" in window) || Notification.permission !== "granted") return "izinsiz";
+  const notification = new Notification(title, { body, silent: pref.sound === "yok", tag: kind });
+  notification.onclick = () => { state.screen = kind === "kisisel" || kind === "saglik" ? "benim" : "bugun"; render(); };
+  return "gitti";
+}
+
+function shell(title, body, tab) {
+  applyLook();
+  document.getElementById("top").innerHTML = title ? `<h1>${title}</h1>` : "";
+  document.getElementById("app").innerHTML = body;
+  const nav = document.getElementById("nav");
+  if (!tab) { nav.hidden = true; return; }
+  nav.hidden = false;
+  nav.innerHTML = tabs.map(([id, label]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}" type="button">${tabIcons[id]}<span>${label}</span><i class="pip"></i></button>`).join("");
+}
+
+function render() {
+  hideKeyboard();
+  stopHat();
+  save();
+  if (!state.seenIntro) return introScreen();
+  if (!state.email) return loginScreen();
+  if (state.childMode) return childScreen();
+  if (state.screen === "aile-edit") return editChild();
+  const screen = state.screen || "bugun";
+  if (screen === "bugun") return today();
+  if (screen === "aile") return family();
+  if (screen === "takvim") return calendar();
+  if (screen === "benim") return mine();
+  if (screen === "bildirim") return notifySettings();
+  if (screen === "gorunum") return lookSettings();
+  if (screen === "egitim") return education();
+  if (screen === "sor") return askScreen();
+  if (screen === "hat") return hatScreen();
+  if (screen === "rapor") return report();
+  return more();
+}
+
+function introScreen() {
+  const page = intro[state.intro];
+  shell("", `<div class="center"><div class="mark"><img src="icons/icon-180.png" alt=""></div><h1>${page[0]}</h1><p>${page[1]}</p><div class="dots">${intro.map((_, index) => `<i class="${index === state.intro ? "on" : ""}"></i>`).join("")}</div><button class="primary" id="next">${state.intro === 2 ? "Başla" : "İleri"}</button><button class="text" id="skip">Atla</button></div>`, null);
+  document.getElementById("next").onclick = () => {
+    if (state.intro === 2) state.seenIntro = true;
+    else state.intro += 1;
+    render();
+  };
+  document.getElementById("skip").onclick = () => { state.seenIntro = true; render(); };
+}
+
+function loginScreen() {
+  shell("", `<div class="center" style="text-align:left"><h1>Aile Asistanı</h1><p>E-posta ile devam et. Kayıtlar bu telefonda kalır.</p><input id="email" type="email" enterkeyhint="done" placeholder="E-posta" value="muzafferkirca89@icloud.com" autocomplete="username"><button class="primary" id="enter">Devam</button></div>`, null);
+  const emailInput = document.getElementById("email");
+  const enter = () => {
+    const email = emailInput.value.trim();
+    if (!email.includes("@")) return;
+    hideKeyboard();
+    state.email = email;
+    state.screen = "bugun";
+    render();
+  };
+  document.getElementById("enter").onclick = enter;
+  emailInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      enter();
+    }
+  });
+}
+
+function today() {
+  const open = state.tasks.filter((task) => task.scope === "aile" && !task.done).length;
+  const routines = state.routines.map((item) => {
+    const person = child(item.childId);
+    return `<div class="card row"><span class="dot" style="background:${person.color}"></span><div class="grow"><div class="title">${esc(item.title)}</div><div class="meta">${esc(person.name)} · ${esc(item.time)}</div></div></div>`;
+  }).join("");
+  const tasks = state.tasks.filter((task) => task.scope === "aile").map((task) => {
+    const person = child(task.childId);
+    return `<div class="card row"><button class="check ${task.done ? "on" : ""}" data-task="${task.id}"></button><span class="dot" style="background:${person ? person.color : "var(--accent)"}"></span><div class="grow"><div class="title">${esc(task.title)}</div><div class="meta">${person ? esc(person.name) : "Aile"} · ${esc(task.time)}</div></div></div>`;
+  }).join("");
+  const program = (state.plans || []).filter((plan) => plan.active).map((plan) => planCard(plan, false)).join("");
+  shell("Bugün", `
+    <div class="card" id="weather">${weatherHtml(state.weather)}</div>
+    <p>${open} açık iş · ${state.homework.filter((item) => !item.done).length} ödev</p>
+    ${program ? `<h2>Program</h2>${program}` : ""}
+    <h2>Rutin</h2>
+    ${routines}
+    <h2>Görev</h2>
+    ${tasks || "<p>Görev yok.</p>"}
+    <h2>Ödev</h2>
+    ${state.homework.map((item) => `<div class="card"><div class="title">${esc(item.title)}</div><div class="meta">${esc(child(item.childId).name)} · ${esc(item.lesson)} · ${item.due.split("-").reverse().join(".")}</div></div>`).join("")}
+    <h2>Yeni ortak görev</h2>
+    <input id="taskTitle" placeholder="Başlık">
+    <select id="taskChild"><option value="">Aile</option>${state.children.map((item) => `<option value="${item.id}">${esc(item.name)}</option>`).join("")}</select>
+    <input id="taskTime" type="time" value="18:00">
+    <button class="primary" id="addTask">Ekle ve haber ver</button>
+  `, "bugun");
+  document.querySelectorAll("[data-task]").forEach((button) => {
+    button.onclick = () => {
+      const task = state.tasks.find((item) => item.id === button.dataset.task);
+      task.done = !task.done;
+      render();
+    };
+  });
+  bindPlans();
+  if (!state.weather || Date.now() - state.weather.at > 30 * 60 * 1000) loadWeather();
+  document.getElementById("addTask").onclick = async () => {
+    const title = document.getElementById("taskTitle").value.trim();
+    if (!title) return;
+    const childId = document.getElementById("taskChild").value;
+    const time = document.getElementById("taskTime").value;
+    state.tasks.push({ id: uid(), title, childId, time, done: false, scope: "aile", kind: "rutin" });
+    await ping("rutin", title, `${childId ? child(childId).name : "Aile"} · ${time}`);
+    render();
+  };
+}
+
+function blankExam() {
+  return { lesson: "", score: "", date: "", note: "" };
+}
+function ensureTerms(item) {
+  if (!item.terms || item.terms.length !== 2) {
+    const old = item.exams || [];
+    item.terms = [
+      { exams: [Object.assign(blankExam(), old[0] || {}), Object.assign(blankExam(), old[1] || {})], karne: "" },
+      { exams: [blankExam(), blankExam()], karne: "" }
+    ];
+  }
+  item.terms.forEach((term) => {
+    term.exams = [0, 1].map((index) => Object.assign(blankExam(), term.exams && term.exams[index]));
+    if (typeof term.karne !== "string") term.karne = "";
+  });
+  if (!item.schoolYear) item.schoolYear = "2026-2027";
+}
+function termAverage(term) {
+  const scores = (term.exams || []).map((exam) => exam.score).filter((score) => score !== "" && !Number.isNaN(Number(score)));
+  if (!scores.length) return "–";
+  const total = scores.reduce((sum, score) => sum + Number(score), 0);
+  return Math.round(total / scores.length);
+}
+function readTerm(item, index) {
+  const term = item.terms[index];
+  term.exams.forEach((exam, slot) => {
+    exam.lesson = document.getElementById(`lesson${slot}`).value.trim();
+    exam.score = document.getElementById(`score${slot}`).value.trim();
+    exam.date = document.getElementById(`date${slot}`).value;
+    exam.note = document.getElementById(`note${slot}`).value.trim();
+  });
+  term.karne = document.getElementById("karne").value.trim();
+}
+function portrait(item) {
+  if (item.photo) return `<img class="avatar" src="${item.photo}" alt="">`;
+  return `<span class="dot" style="background:${item.color}"></span>`;
+}
+function family() {
+  shell("Aile", state.children.map((item) => `<button class="card row" data-child="${item.id}" style="width:100%;text-align:left">${portrait(item)}<div class="grow"><div class="title">${esc(item.name)}</div><div class="meta">${esc(item.grade)} · ${esc(item.school)} · ${age(item.birth)} yaş</div></div></button>`).join("") + `<p>Karta dokununca fotoğraf, dönem ve karne açılır.</p>`, "aile");
+  document.querySelectorAll("[data-child]").forEach((button) => {
+    button.onclick = () => { state.editing = button.dataset.child; state.termView = 0; state.screen = "aile-edit"; render(); };
+  });
+}
+
+function editChild() {
+  const item = child(state.editing);
+  ensureTerms(item);
+  const index = state.termView === 1 ? 1 : 0;
+  const term = item.terms[index];
+  const photo = item.photo
+    ? `<img class="hero-photo" src="${item.photo}" alt=""><span class="cap">Fotoğrafın üzerinde kare seç</span>`
+    : `<div class="hero-photo empty">Fotoğraf ekle</div>`;
+  const exams = term.exams.map((exam, slot) => `
+    <h2>${slot + 1}. sınav</h2>
+    <input id="lesson${slot}" placeholder="Ders" value="${esc(exam.lesson)}">
+    <input id="score${slot}" inputmode="decimal" placeholder="Not" value="${esc(exam.score)}">
+    <input id="date${slot}" type="date" value="${exam.date || ""}">
+    <input id="note${slot}" placeholder="Kısa not" value="${esc(exam.note)}">
+  `).join("");
+  shell(item.name, `
+    <button class="photo-btn" id="pick" type="button">${photo}</button>
+    ${item.photo ? `<button class="ghost" id="reframe" type="button">Bu fotoğrafın üzerinden seç</button>` : ""}
+    <input id="file" type="file" accept="image/*" hidden>
+    <div class="stats">
+      <div class="stat"><b>${age(item.birth)}</b><span class="meta">Yaş</span></div>
+      <div class="stat"><b>${termAverage(item.terms[0])}</b><span class="meta">1. dönem</span></div>
+      <div class="stat"><b>${termAverage(item.terms[1])}</b><span class="meta">2. dönem</span></div>
+    </div>
+    <input id="name" value="${esc(item.name)}">
+    <input id="grade" value="${esc(item.grade)}">
+    <input id="school" value="${esc(item.school)}">
+    <input id="birth" type="date" value="${item.birth}">
+    <input id="schoolYear" value="${esc(item.schoolYear)}" placeholder="Öğretim yılı">
+    <div class="term-switch">
+      <button type="button" id="term0" class="${index === 0 ? "on" : ""}">1. dönem</button>
+      <button type="button" id="term1" class="${index === 1 ? "on" : ""}">2. dönem</button>
+    </div>
+    ${exams}
+    <h2>Karne</h2>
+    <textarea id="karne" placeholder="Dönem sonu karne notu">${esc(term.karne)}</textarea>
+    <h2>Notlar</h2>
+    <textarea id="notes" placeholder="Öğretmen notu, gelişim, çalışma">${esc(item.notes || "")}</textarea>
+    <button class="ghost" id="save">Profili kaydet</button>
+    <button class="ghost" id="mode">Çocuk modu</button>
+    <button class="text" id="back">Geri</button>
+  `, "aile");
+  const usePhoto = async (src) => {
+    const cropped = await openCrop(src);
+    if (!cropped) return;
+    item.photo = cropped;
+    save();
+    render();
+  };
+  const openPicker = () => document.getElementById("file").click();
+  document.getElementById("pick").onclick = () => {
+    if (item.photo) usePhoto(item.photo);
+    else openPicker();
+  };
+  const reframe = document.getElementById("reframe");
+  if (reframe) reframe.onclick = () => usePhoto(item.photo);
+  document.getElementById("file").onchange = (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    const src = URL.createObjectURL(file);
+    const open = document.querySelector(".crop-layer");
+    if (open && open.finish) open.finish(null);
+    usePhoto(src);
+  };
+  const keep = () => {
+    readTerm(item, index);
+    item.notes = document.getElementById("notes").value.trim();
+    item.schoolYear = document.getElementById("schoolYear").value.trim() || item.schoolYear;
+  };
+  document.getElementById("term0").onclick = () => { keep(); state.termView = 0; render(); };
+  document.getElementById("term1").onclick = () => { keep(); state.termView = 1; render(); };
+  document.getElementById("save").onclick = () => {
+    keep();
+    item.name = document.getElementById("name").value.trim() || item.name;
+    item.grade = document.getElementById("grade").value.trim();
+    item.school = document.getElementById("school").value.trim();
+    item.birth = document.getElementById("birth").value || item.birth;
+    state.screen = "aile";
+    render();
+  };
+  document.getElementById("mode").onclick = () => { keep(); state.unlocked = false; state.childMode = item.id; render(); };
+  document.getElementById("back").onclick = () => { keep(); state.screen = "aile"; render(); };
+}
+
+function weatherHtml(info) {
+  if (!info) return `<div class="title">Hava</div><p>Çekmeköy havası alınıyor.</p>`;
+  if (info.error) return `<div class="title">Hava</div><p>Hava bilgisi alınamadı.</p>`;
+  const clothes = state.children.map((item) => {
+    const warmer = age(item.birth) < 8;
+    return `<div class="wear"><div class="title">${esc(item.name)}</div><div class="meta">${esc(outfit(info.feels, info.rain, info.wind, warmer))}</div></div>`;
+  }).join("");
+  return `
+    <div class="meta">${esc(info.place)}</div>
+    <div class="temp-row"><span class="sky" aria-hidden="true">${skyMark(info)}</span><div class="temp">${Math.round(info.temp)}°</div></div>
+    <div class="title">${esc(info.label)}</div>
+    <div class="meta">Hissedilen ${Math.round(info.feels)}° · Rüzgar ${Math.round(info.wind)} km/s · Yağış %${info.rain}</div>
+    <h2>Ne giysin</h2>
+    ${clothes}
+  `;
+}
+
+function outfit(feels, rain, wind, warmer) {
+  const temp = warmer ? feels - 2 : feels;
+  const pieces = [];
+  if (temp < 5) pieces.push("kalın mont", "bere", "atkı", "eldiven", "uzun kollu", "uzun pantolon", "kapalı ayakkabı");
+  else if (temp < 12) pieces.push("mont", "uzun kollu", "uzun pantolon", "kapalı ayakkabı");
+  else if (temp < 18) pieces.push("ince mont veya hırka", "uzun kollu", "uzun pantolon");
+  else if (temp < 24) pieces.push("tişört", "ince bir üst", "rahat pantolon");
+  else pieces.push("ince tişört", "şapka", "yanına su");
+  if (rain >= 40) pieces.push("yağmurluk", "su geçirmez ayakkabı");
+  if (wind >= 30) pieces.push("rüzgarlık");
+  return pieces.join(", ");
+}
+
+function skyMark(info) {
+  const code = info.code;
+  const night = info.day === 0;
+  if (code == null) {
+    const saved = { "Açık": night ? "🌙" : "☀️", "Parçalı bulutlu": "⛅", "Sisli": "🌫️", "Yağmurlu": "🌧️", "Karlı": "❄️", "Sağanak": "🌦️", "Gök gürültülü": "⛈️", "Bulutlu": "☁️" };
+    return saved[info.label] || "☁️";
+  }
+  if (code === 0) return night ? "🌙" : "☀️";
+  if (code === 1) return night ? "🌙" : "🌤️";
+  if (code === 2) return "⛅";
+  if (code === 3) return "☁️";
+  if (code === 45 || code === 48) return "🌫️";
+  if (code >= 51 && code <= 67) return "🌧️";
+  if (code >= 71 && code <= 77) return "❄️";
+  if (code >= 80 && code <= 82) return "🌦️";
+  if (code >= 95) return "⛈️";
+  return "☁️";
+}
+
+function skyLabel(code) {
+  if (code === 0) return "Açık";
+  if (code <= 3) return "Parçalı bulutlu";
+  if (code === 45 || code === 48) return "Sisli";
+  if (code >= 51 && code <= 67) return "Yağmurlu";
+  if (code >= 71 && code <= 77) return "Karlı";
+  if (code >= 80 && code <= 82) return "Sağanak";
+  if (code >= 95) return "Gök gürültülü";
+  return "Bulutlu";
+}
+
+function locate() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    const timer = setTimeout(() => resolve(null), 4000);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { clearTimeout(timer); resolve(pos.coords); },
+      () => { clearTimeout(timer); resolve(null); },
+      { enableHighAccuracy: false, timeout: 3500, maximumAge: 3600000 }
+    );
+  });
+}
+
+let weatherLoading = false;
+async function loadWeather() {
+  if (weatherLoading) return;
+  weatherLoading = true;
+  try {
+    const coords = await locate();
+    const latitude = coords ? coords.latitude : 41.036;
+    const longitude = coords ? coords.longitude : 29.179;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=precipitation_probability_max&timezone=Europe%2FIstanbul&forecast_days=1`;
+    const data = await fetch(url).then((response) => response.json());
+    state.weather = {
+      at: Date.now(),
+      place: coords ? "Bulunduğun yer" : "Çekmeköy",
+      temp: data.current.temperature_2m,
+      feels: data.current.apparent_temperature,
+      wind: data.current.wind_speed_10m,
+      rain: data.daily.precipitation_probability_max[0] || 0,
+      label: skyLabel(data.current.weather_code),
+      code: data.current.weather_code,
+      day: data.current.is_day
+    };
+  } catch (error) {
+    state.weather = { at: Date.now(), error: true };
+  }
+  weatherLoading = false;
+  if ((state.screen || "bugun") === "bugun" && !state.childMode) render();
+}
+function openCrop(src) {
+  return new Promise((resolve) => {
+    const layer = document.createElement("div");
+    layer.className = "crop-layer";
+    layer.innerHTML = `
+      <div class="crop-stage" id="stage"><img id="cropImg" alt=""><div class="crop-box" id="box"></div></div>
+      <p id="cropHint" style="color:#d9d3ea;margin:0">Kareyi fotoğrafın üzerinde sürükle. Tutmazsa okları kullan.</p>
+      <div class="nudge">
+        <button class="mini" type="button" data-nudge="0,-28">Yukarı</button>
+        <button class="mini" type="button" data-nudge="-28,0">Sol</button>
+        <button class="mini" type="button" data-nudge="28,0">Sağ</button>
+        <button class="mini" type="button" data-nudge="0,28">Aşağı</button>
+        <button class="mini" type="button" data-size="-24">Küçült</button>
+        <button class="mini" type="button" data-size="24">Büyüt</button>
+      </div>
+      <button class="primary" id="useCrop" type="button">Bu alanı kullan</button>
+      <button class="ghost" id="another" type="button">Başka fotoğraf</button>
+      <button class="text" id="cancelCrop" type="button">Vazgeç</button>
+    `;
+    document.body.appendChild(layer);
+    let settled = false;
+    layer.finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (String(src).startsWith("blob:")) URL.revokeObjectURL(src);
+      layer.remove();
+      resolve(value);
+    };
+    const image = layer.querySelector("#cropImg");
+    const stage = layer.querySelector("#stage");
+    const box = layer.querySelector("#box");
+    const hint = layer.querySelector("#cropHint");
+    const imgRect = { x: 0, y: 0, w: 0, h: 0 };
+    const sel = { x: 0, y: 0, s: 0, ready: false };
+    const place = () => {
+      if (!sel.ready) return;
+      sel.s = Math.max(72, Math.min(sel.s, imgRect.w, imgRect.h));
+      sel.x = Math.min(Math.max(sel.x, imgRect.x), imgRect.x + imgRect.w - sel.s);
+      sel.y = Math.min(Math.max(sel.y, imgRect.y), imgRect.y + imgRect.h - sel.s);
+      box.style.left = `${sel.x}px`;
+      box.style.top = `${sel.y}px`;
+      box.style.width = `${sel.s}px`;
+      box.style.height = `${sel.s}px`;
+    };
+    const layout = () => {
+      if (!image.naturalWidth || !stage.clientWidth) return;
+      const scale = Math.min(stage.clientWidth / image.naturalWidth, stage.clientHeight / image.naturalHeight);
+      imgRect.w = image.naturalWidth * scale;
+      imgRect.h = image.naturalHeight * scale;
+      imgRect.x = (stage.clientWidth - imgRect.w) / 2;
+      imgRect.y = (stage.clientHeight - imgRect.h) / 2;
+      image.style.width = `${imgRect.w}px`;
+      image.style.height = `${imgRect.h}px`;
+      image.style.left = `${imgRect.x}px`;
+      image.style.top = `${imgRect.y}px`;
+      if (!sel.ready) {
+        sel.s = Math.min(imgRect.w, imgRect.h) * 0.72;
+        sel.x = imgRect.x + (imgRect.w - sel.s) / 2;
+        sel.y = imgRect.y + (imgRect.h - sel.s) / 2;
+        sel.ready = true;
+      }
+      place();
+    };
+    let drag = null;
+    stage.addEventListener("pointerdown", (event) => {
+      if (!sel.ready || event.target.closest("button")) return;
+      drag = { px: event.clientX, py: event.clientY, x: sel.x, y: sel.y };
+      try { stage.setPointerCapture(event.pointerId); } catch (error) { /* dokunma yine de sürer */ }
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      sel.x = drag.x + (event.clientX - drag.px);
+      sel.y = drag.y + (event.clientY - drag.py);
+      place();
+    });
+    stage.addEventListener("pointerup", () => { drag = null; });
+    stage.addEventListener("pointercancel", () => { drag = null; });
+    layer.querySelectorAll("[data-nudge]").forEach((button) => {
+      button.onclick = () => {
+        const [dx, dy] = button.dataset.nudge.split(",").map(Number);
+        sel.x += dx;
+        sel.y += dy;
+        place();
+      };
+    });
+    layer.querySelectorAll("[data-size]").forEach((button) => {
+      button.onclick = () => {
+        const next = sel.s + Number(button.dataset.size);
+        sel.x -= (next - sel.s) / 2;
+        sel.y -= (next - sel.s) / 2;
+        sel.s = next;
+        place();
+      };
+    });
+    layer.querySelector("#another").onclick = () => {
+      const input = document.getElementById("file");
+      if (input) input.click();
+    };
+    layer.querySelector("#cancelCrop").onclick = () => layer.finish(null);
+    layer.querySelector("#useCrop").onclick = () => {
+      if (!sel.ready || !image.naturalWidth) return;
+      const scale = image.naturalWidth / imgRect.w;
+      const sx = (sel.x - imgRect.x) * scale;
+      const sy = (sel.y - imgRect.y) * scale;
+      const sw = sel.s * scale;
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 640;
+      canvas.getContext("2d").drawImage(image, sx, sy, sw, sw, 0, 0, 640, 640);
+      layer.finish(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    image.onload = () => requestAnimationFrame(layout);
+    image.onerror = () => { hint.textContent = "Bu fotoğraf açılamadı. Başka bir görsel seç."; };
+    image.src = src;
+  });
+}
+
+function childScreen() {
+  const item = child(state.childMode);
+  if (!state.pin[item.id]) return pinScreen(item, true);
+  if (!state.unlocked) return pinScreen(item, false);
+  const tasks = state.tasks.filter(task => task.childId === item.id);
+  const plans = (state.plans || []).filter((plan) => plan.active && plan.childId === item.id).map((plan) => planCard(plan, false)).join("");
+  shell(item.name, plans + tasks.map(task => `<div class="card row"><button class="check ${task.done ? "on" : ""}" data-task="${task.id}"></button><div class="grow"><div class="title">${task.title}</div><div class="meta">${task.time}</div></div></div>`).join("") + `<button class="ghost" id="exit">Ebeveyn ekranı</button>`, null);
+  document.querySelectorAll("[data-task]").forEach(button => {
+    button.onclick = () => {
+      state.tasks.find(task => task.id === button.dataset.task).done = true;
+      render();
+    };
+  });
+  bindPlans();
+  document.getElementById("exit").onclick = () => { state.childMode = null; state.unlocked = false; state.screen = "aile"; render(); };
+}
+
+function pinScreen(item, creating) {
+  shell(item.name, `<div class="center"><p>${creating ? "4 haneli PIN belirle. Yalnızca bu telefonda durur." : "PIN"}</p><input id="pin" inputmode="numeric" maxlength="4" placeholder="••••"><button class="primary" id="ok">${creating ? "Kaydet" : "Gir"}</button><button class="text" id="cancel">Vazgeç</button></div>`, null);
+  document.getElementById("ok").onclick = () => {
+    const pin = document.getElementById("pin").value;
+    if (!/^\d{4}$/.test(pin)) return;
+    if (creating) state.pin[item.id] = pin;
+    else if (state.pin[item.id] !== pin) return;
+    state.unlocked = true;
+    render();
+  };
+  document.getElementById("cancel").onclick = () => { state.childMode = null; state.unlocked = false; state.screen = "aile"; render(); };
+}
+
+function calendar() {
+  shell("Takvim", `<h2>Etkinlik</h2>${state.events.map(item => `<div class="card"><div class="title">${item.title}</div><div class="meta">${item.when}</div></div>`).join("") || "<p>Kayıt yok.</p>"}<input id="eventTitle" placeholder="Yeni etkinlik"><input id="eventWhen" placeholder="Zaman"><button class="primary" id="addEvent">Ekle</button>`, "takvim");
+  document.getElementById("addEvent").onclick = () => {
+    const title = document.getElementById("eventTitle").value.trim();
+    if (!title) return;
+    state.events.push({ id: uid(), title, when: document.getElementById("eventWhen").value.trim() || "Bugün" });
+    render();
+  };
+}
+
+function mine() {
+  shell("Benim", `<p>Kişisel hatırlatma ve yetişkin sağlık kaydı başka telefona gitmez.</p>
+    <h2>Hatırlatma</h2>
+    ${state.reminders.map((item) => `<div class="card"><div class="title">${esc(item.title)}</div><div class="meta">${esc(item.when)} · ${types[item.kind] || "Kişisel"}</div></div>`).join("") || "<p>Kayıt yok.</p>"}
+    <input id="remTitle" placeholder="Başlık">
+    <select id="remKind"><option value="kisisel">Kişisel</option><option value="saglik">Sağlık</option></select>
+    <input id="remWhen" type="datetime-local">
+    <button class="primary" id="addRem">Ekle ve haber ver</button>`, "benim");
+  document.getElementById("addRem").onclick = async () => {
+    const title = document.getElementById("remTitle").value.trim();
+    if (!title) return;
+    const kind = document.getElementById("remKind").value;
+    const when = document.getElementById("remWhen").value || "Bugün";
+    state.reminders.push({ id: uid(), title, when, kind });
+    await ping(kind, title, when);
+    render();
+  };
+}
+
+let hatTimer = 0;
+let hatSeen = 0;
+function stopHat() {
+  if (hatTimer) clearInterval(hatTimer);
+  hatTimer = 0;
+}
+function myName() {
+  return String(state.settings.me || state.email.split("@")[0] || "Ben").slice(0, 24);
+}
+function hatBubble(item) {
+  const mine = item.from === state.email;
+  const body = item.kind === "ses"
+    ? `<audio controls src="/api/ses/${item.id}"></audio>`
+    : `<div>${esc(item.text)}</div>`;
+  const when = new Date(item.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return `<div class="bubble ${mine ? "mine" : "theirs"}"><div class="meta">${esc(item.name)} · ${when}</div>${body}</div>`;
+}
+async function refreshHat(first) {
+  const box = document.getElementById("thread");
+  if (!box) return;
+  let messages = localHatMessages();
+  try {
+    const response = await fetch("/api/hat");
+    if (response.ok) {
+      const data = await response.json();
+      messages = data.messages || [];
+    }
+  } catch (error) { /* telefonda yerel hat */ }
+  box.innerHTML = messages.map(hatBubble).join("") || "<p>Henüz mesaj yok. İlk yazıyı sen bırak.</p>";
+  box.scrollTop = box.scrollHeight;
+  const last = messages[messages.length - 1];
+  if (!first && last && last.from !== state.email && last.at > hatSeen) {
+    ping("kisisel", last.name, last.kind === "ses" ? "Ses mesajı" : last.text);
+  }
+  if (last) hatSeen = last.at;
+}
+async function sendVoice(blob) {
+  const note = document.getElementById("hatNote");
+  note.textContent = "Ses gidiyor…";
+  try {
+    const response = await fetch(`/api/ses?from=${encodeURIComponent(state.email)}&name=${encodeURIComponent(myName())}`, {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "application/octet-stream" },
+      body: blob
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Ses gitmedi.");
+    note.textContent = "";
+    refreshHat(true);
+  } catch (error) {
+    note.textContent = "Ses paylaşımı için ev bilgisayarı gerekir. Yazılı mesaj bu telefonda kalır.";
+  }
+}
+function hatScreen() {
+  shell("Bizim hattımız", `
+    <button class="text" id="back">Geri</button>
+    <p>Bu hat iki ebeveyne özel. Ev bilgisayarı açıkken iki telefon ortak görür. Bilgisayar kapalıysa mesaj bu telefonda saklanır.</p>
+    <input id="me" placeholder="Senin adın" value="${esc(myName())}">
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <input id="hatText" placeholder="Mesaj">
+      <button class="primary" id="send" type="button">Gönder</button>
+    </div>
+    <div class="composer">
+      <button class="ghost" id="record" type="button">Ses kaydet</button>
+      <label class="ghost" style="text-align:center">Ses dosyası<input id="voiceFile" type="file" accept="audio/*" hidden></label>
+    </div>
+    <p id="hatNote"></p>
+  `, "diger");
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+  document.getElementById("me").onchange = (event) => { state.settings.me = event.target.value.trim().slice(0, 24); save(); };
+  document.getElementById("send").onclick = async () => {
+    const input = document.getElementById("hatText");
+    const text = input.value.trim().slice(0, 500);
+    if (!text) return;
+    input.value = "";
+    hideKeyboard();
+    const payload = { id: uid(), from: state.email, name: myName(), text, kind: "yazi", at: Date.now() };
+    try {
+      const response = await fetch("/api/hat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: state.email, name: myName(), text })
+      });
+      if (!response.ok) throw new Error("sunucu");
+    } catch (error) {
+      const messages = localHatMessages();
+      messages.push(payload);
+      saveLocalHat(messages);
+    }
+    refreshHat(true);
+  };
+  let recorder = null;
+  document.getElementById("record").onclick = async () => {
+    const note = document.getElementById("hatNote");
+    const button = document.getElementById("record");
+    if (recorder) {
+      recorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !window.isSecureContext || !window.MediaRecorder) {
+      note.textContent = "Bu adreste canlı mikrofon açılmıyor. Ses dosyası ile gönderebilirsin.";
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        recorder = null;
+        button.textContent = "Ses kaydet";
+        const blob = new Blob(chunks, { type: mime || "audio/webm" });
+        if (blob.size < 800) return;
+        try { await sendVoice(blob); } catch (error) { note.textContent = error.message; }
+      };
+      recorder.start();
+      button.textContent = "Kaydı bitir";
+      note.textContent = "Kaydediliyor…";
+    } catch (error) {
+      note.textContent = "Mikrofon izni verilmedi. Ses dosyası ile gönderebilirsin.";
+    }
+  };
+  document.getElementById("voiceFile").onchange = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try { await sendVoice(file); } catch (error) { document.getElementById("hatNote").textContent = error.message; }
+  };
+  refreshHat(true);
+  hatTimer = setInterval(() => refreshHat(false), 4000);
+}
+
+function installedApp() {
+  return window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+}
+
+function more() {
+  const install = installedApp() ? "" : `<div class="card"><div class="title">iPhone ana ekranı</div><div class="meta">Safari’de aç. Alttaki paylaş düğmesine dokun. Ana Ekrana Ekle, sonra Ekle. İkon uygulama gibi açılır. Bilgisayar açık kalsın.</div></div>`;
+  shell("Diğer", `
+    ${install}
+    <button class="card link" data-go="hat"><div class="title">Bizim hattımız</div><div class="meta">İkiniz yazın, ses bırakın</div></button>
+    <button class="card link" data-go="bildirim"><div class="title">Bildirimler</div><div class="meta">Tür, ses, titreşim, sessiz saat</div></button>
+    <button class="card link" data-go="gorunum"><div class="title">Görünüm</div><div class="meta">Tema ve yazı boyutu</div></button>
+    <button class="card link" data-go="sor"><div class="title">AI'ya sor</div><div class="meta">Ücretsiz yardımcı, sen eklemeden görev olmaz</div></button>
+    <button class="card link" data-go="egitim"><div class="title">Eğitim</div><div class="meta">Günlük görev ve haftalık kelime, sen başlatmadan yazılmaz</div></button>
+    <button class="card link" data-go="rapor"><div class="title">Rapor</div><div class="meta">Bugünün tamamlanan ve açık işleri</div></button>
+    <h2>Hesap</h2>
+    <div class="card"><div class="title">${esc(state.email)}</div><div class="meta">Aile Asistanı 1.0</div></div>
+    <button class="ghost danger" id="out">Çıkış</button>
+  `, "diger");
+  document.getElementById("out").onclick = () => {
+    if (!confirm("Bu telefondan çıkılsın mı?")) return;
+    state.email = "";
+    state.screen = "bugun";
+    render();
+  };
+}
+
+function notifySettings() {
+  const rows = Object.keys(types).map((key) => {
+    const pref = state.settings.types[key];
+    return `<div class="card">
+      <div class="row"><div class="grow"><div class="title">${types[key]}</div><div class="meta">${pref.before} dk önce</div></div><button class="check ${pref.on ? "on" : ""}" data-on="${key}"></button></div>
+      <select data-sound="${key}">${sounds.map(([value, label]) => `<option value="${value}" ${pref.sound === value ? "selected" : ""}>${label}</option>`).join("")}</select>
+      <select data-shake="${key}">${shakes.map(([value, label]) => `<option value="${value}" ${pref.vibrate === value ? "selected" : ""}>Titreşim ${label}</option>`).join("")}</select>
+      <select data-before="${key}">${[0, 5, 10, 15, 30].map((minute) => `<option value="${minute}" ${Number(pref.before) === minute ? "selected" : ""}>${minute === 0 ? "Tam zamanında" : minute + " dk önce"}</option>`).join("")}</select>
+      <button class="text" data-test="${key}">Bu türü dene</button>
+    </div>`;
+  }).join("");
+  shell("Bildirimler", `
+    <button class="text" id="back">Geri</button>
+    <div class="card row"><div class="grow"><div class="title">Bildirimler</div><div class="meta">Kapalıysa hiçbir tür çalmaz.</div></div><button class="check ${state.settings.notify ? "on" : ""}" id="master"></button></div>
+    <label class="meta">Sessiz başlangıç</label><input id="quietStart" type="time" value="${state.settings.quietStart}">
+    <label class="meta">Sessiz bitiş</label><input id="quietEnd" type="time" value="${state.settings.quietEnd}">
+    ${rows}
+    <p>Ses ve titreşim her tür için ayrı kaydedilir. iPhone’da Safari özel titreşim kalıbı çalmaz; titreşim sessiz anahtarına bağlıdır. Ses, izin varsa telefonun bildirim sesidir. Saat uygulamasına alarm yazılmaz ve teslim sözü verilmez.</p>
+    <button class="primary" id="permit">Bildirim iznini iste</button>
+    <p id="permitNote"></p>
+  `, "diger");
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+  document.getElementById("master").onclick = () => { state.settings.notify = !state.settings.notify; render(); };
+  const saveQuiet = () => {
+    state.settings.quietStart = document.getElementById("quietStart").value;
+    state.settings.quietEnd = document.getElementById("quietEnd").value;
+    save();
+  };
+  document.getElementById("quietStart").onchange = saveQuiet;
+  document.getElementById("quietEnd").onchange = saveQuiet;
+  document.querySelectorAll("[data-on]").forEach((button) => {
+    button.onclick = () => {
+      state.settings.types[button.dataset.on].on = !state.settings.types[button.dataset.on].on;
+      render();
+    };
+  });
+  document.querySelectorAll("[data-sound]").forEach((input) => {
+    input.onchange = () => { state.settings.types[input.dataset.sound].sound = input.value; save(); };
+  });
+  document.querySelectorAll("[data-shake]").forEach((input) => {
+    input.onchange = () => { state.settings.types[input.dataset.shake].vibrate = input.value; save(); };
+  });
+  document.querySelectorAll("[data-before]").forEach((input) => {
+    input.onchange = () => { state.settings.types[input.dataset.before].before = Number(input.value); save(); };
+  });
+  document.querySelectorAll("[data-test]").forEach((button) => {
+    button.onclick = async () => {
+      const result = await ping(button.dataset.test, types[button.dataset.test], "Deneme bildirimi");
+      document.getElementById("permitNote").textContent = result === "gitti" ? "Deneme gitti." : result === "sessiz" ? "Bu tür veya sessiz saat kapalı." : "Önce bildirim izni gerekir.";
+    };
+  });
+  document.getElementById("permit").onclick = async () => {
+    if (window.AileNative && window.AileNative.available) {
+      document.getElementById("permitNote").textContent = "İzin isteniyor…";
+      window.AileNative.requestPermission();
+      return;
+    }
+    if (!("Notification" in window) || typeof Notification.requestPermission !== "function") {
+      document.getElementById("permitNote").textContent = "Bu ortam bildirim penceresi açmıyor.";
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    document.getElementById("permitNote").textContent = permission === "granted" ? "İzin verildi." : "İzin verilmedi.";
+  };
+}
+
+function lookSettings() {
+  shell("Görünüm", `
+    <button class="text" id="back">Geri</button>
+    <label class="meta">Tema</label>
+    <select id="theme">
+      <option value="light">Kâğıt</option>
+      <option value="violet">Mor kart</option>
+      <option value="dark">Koyu</option>
+    </select>
+    <label class="meta">Yazı</label>
+    <select id="text"><option value="normal">Normal</option><option value="large">Büyük</option></select>
+  `, "diger");
+  document.getElementById("theme").value = state.settings.theme;
+  document.getElementById("text").value = state.settings.text;
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+  document.getElementById("theme").onchange = (event) => { state.settings.theme = event.target.value; render(); };
+  document.getElementById("text").onchange = (event) => { state.settings.text = event.target.value; render(); };
+}
+
+function scrubQuestion(text) {
+  let clean = text;
+  const hidden = [state.email];
+  state.children.forEach((item) => {
+    hidden.push(item.name, item.school);
+  });
+  hidden.filter(Boolean).forEach((word) => {
+    const pattern = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    clean = clean.replace(pattern, "…");
+  });
+  return clean.replace(/\s+/g, " ").trim().slice(0, 800);
+}
+
+function askScreen() {
+  state.asks = state.asks || [];
+  const past = state.asks.slice(-4).reverse().map((item) => `<div class="card"><div class="title">${esc(item.q)}</div><p>${esc(item.a)}</p>${item.task ? "" : `<button class="text" data-ask="${item.id}">Göreve ekle</button>`}</div>`).join("");
+  shell("AI'ya sor", `
+    <button class="text" id="back">Geri</button>
+    <p>Ücretsiz yardımcı. İsim, okul ve e-posta metinden çıkarılır. Cevap kendiliğinden görev olmaz.</p>
+    <textarea id="question" placeholder="Örn. 6. sınıf için 15 dakikalık matematik tekrarı"></textarea>
+    <button class="primary" id="ask">Sor</button>
+    <p id="askNote"></p>
+    ${past}
+  `, "diger");
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+  document.getElementById("ask").onclick = async () => {
+    const note = document.getElementById("askNote");
+    const question = scrubQuestion(document.getElementById("question").value);
+    if (question.length < 3) {
+      note.textContent = "Bir soru yaz.";
+      return;
+    }
+    note.textContent = "Düşünüyor…";
+    document.getElementById("ask").disabled = true;
+    try {
+      const answer = await askAI(question);
+      hideKeyboard();
+      state.asks.push({ id: uid(), q: question, a: answer, at: Date.now() });
+      state.asks = state.asks.slice(-8);
+      render();
+    } catch (error) {
+      note.textContent = error.message || "Cevap alınamadı.";
+      document.getElementById("ask").disabled = false;
+    }
+  };
+  document.querySelectorAll("[data-ask]").forEach((button) => {
+    button.onclick = async () => {
+      const found = state.asks.find((item) => item.id === button.dataset.ask);
+      if (!found) return;
+      const title = found.q.slice(0, 80);
+      state.tasks.push({ id: uid(), title, childId: "", time: "16:00", done: false, scope: "aile", kind: "egitim" });
+      found.task = true;
+      await ping("egitim", title, "AI önerisi");
+      state.screen = "bugun";
+      render();
+    };
+  });
+}
+
+function bindPlans() {
+  document.querySelectorAll("[data-plan]").forEach((button) => {
+    button.onclick = () => {
+      const plan = state.plans.find((item) => item.id === button.dataset.plan);
+      if (!plan) return;
+      const today = localDate();
+      plan.doneOn = plan.doneOn === today ? "" : today;
+      render();
+    };
+  });
+  document.querySelectorAll("[data-drop]").forEach((button) => {
+    button.onclick = () => {
+      const plan = state.plans.find((item) => item.id === button.dataset.drop);
+      if (plan) plan.active = false;
+      render();
+    };
+  });
+  document.querySelectorAll("[data-refresh]").forEach((button) => {
+    button.onclick = async () => {
+      const plan = state.plans.find((item) => item.id === button.dataset.refresh);
+      const person = plan && child(plan.childId);
+      if (!person) return;
+      button.disabled = true;
+      try {
+        plan.words = await createWords(person.grade, plan.words.length || 10);
+        plan.generatedAt = Date.now();
+        render();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = error.message;
+      }
+    };
+  });
+}
+
+function education() {
+  state.plans = state.plans || [];
+  const childOptions = state.children.map((item) => `<option value="${item.id}">${esc(item.name)} · ${esc(item.grade)}</option>`).join("");
+  const active = state.plans.filter((plan) => plan.active).map((plan) => planCard(plan, true)).join("");
+  const preview = wordDraft
+    ? `<div class="card"><div class="title">Bu haftanın listesi</div>${wordDraft.words.map((word) => `<div class="meta">${esc(word)}</div>`).join("")}<button class="primary" id="startPlan">Her akşam sormaya başla</button></div>`
+    : "";
+  shell("Eğitim", `
+    <button class="text" id="back">Geri</button>
+    <p>Haftalık liste sınıfa göre hazırlanır. İsim ve okul gitmez. Sen başlatmadan akşam sorusu olmaz.</p>
+    <h2>Haftalık kelime</h2>
+    <select id="planChild">${childOptions}</select>
+    <input id="planCount" inputmode="numeric" value="10" placeholder="Kelime sayısı">
+    <input id="planTime" type="time" value="19:00">
+    <button class="primary" id="makeWords">Kelimeleri oluştur</button>
+    <p id="planNote"></p>
+    ${preview}
+    <h2>Her gün görev</h2>
+    <input id="dailyTitle" placeholder="Örn. çanta kontrolü">
+    <select id="dailyChild">${childOptions}</select>
+    <input id="dailyTime" type="time" value="21:00">
+    <button class="ghost" id="addDaily">Her gün ekle</button>
+    <h2>Açık program</h2>
+    ${active || "<p>Açık program yok.</p>"}
+  `, "diger");
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+  document.getElementById("makeWords").onclick = async () => {
+    const note = document.getElementById("planNote");
+    const person = child(document.getElementById("planChild").value);
+    const count = Math.min(15, Math.max(3, Number(document.getElementById("planCount").value) || 10));
+    note.textContent = "Kelimeler hazırlanıyor…";
+    document.getElementById("makeWords").disabled = true;
+    try {
+      wordDraft = {
+        childId: person.id,
+        time: document.getElementById("planTime").value || "19:00",
+        words: await createWords(person.grade, count)
+      };
+      render();
+    } catch (error) {
+      note.textContent = error.message || "Kelimeler gelmedi.";
+      document.getElementById("makeWords").disabled = false;
+    }
+  };
+  const start = document.getElementById("startPlan");
+  if (start) start.onclick = () => {
+    state.plans.push({
+      id: uid(),
+      childId: wordDraft.childId,
+      cadence: "haftalik",
+      time: wordDraft.time,
+      title: "İngilizce kelime",
+      kind: "kelime",
+      words: wordDraft.words,
+      generatedAt: Date.now(),
+      active: true,
+      askedOn: "",
+      doneOn: ""
+    });
+    wordDraft = null;
+    render();
+  };
+  document.getElementById("addDaily").onclick = () => {
+    const title = document.getElementById("dailyTitle").value.trim();
+    if (!title) return;
+    state.plans.push({
+      id: uid(),
+      childId: document.getElementById("dailyChild").value,
+      cadence: "gunluk",
+      time: document.getElementById("dailyTime").value || "21:00",
+      title,
+      kind: "gorev",
+      words: [],
+      generatedAt: Date.now(),
+      active: true,
+      askedOn: "",
+      doneOn: ""
+    });
+    render();
+  };
+  bindPlans();
+}
+
+function report() {
+  const done = state.tasks.filter((task) => task.done).length;
+  const open = state.tasks.filter((task) => !task.done).length;
+  const homeworkOpen = state.homework.filter((item) => !item.done);
+  shell("Rapor", `
+    <button class="text" id="back">Geri</button>
+    <div class="card"><div class="title">${done} tamam</div><div class="meta">${open} görev açık</div></div>
+    <h2>Açık ödev</h2>
+    ${homeworkOpen.map((item) => `<div class="card"><div class="title">${esc(item.title)}</div><div class="meta">${esc(child(item.childId).name)}</div></div>`).join("") || "<p>Açık ödev yok.</p>"}
+  `, "diger");
+  document.getElementById("back").onclick = () => { state.screen = "diger"; render(); };
+}
+
+document.body.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-go]");
+  if (button) {
+    state.screen = button.dataset.go;
+    render();
+    return;
+  }
+  if (event.target.closest("input, textarea, select, button, label, a, .crop-layer")) return;
+  hideKeyboard();
+});
+
+setInterval(duePlans, 20000);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+render();
+duePlans();
+</script>
+</body>
+</html>

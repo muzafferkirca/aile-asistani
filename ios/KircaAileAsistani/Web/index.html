@@ -376,6 +376,10 @@ async function ping(kind, title, body) {
   const pref = state.settings.types[kind];
   if (!state.settings.notify || !pref || !pref.on || quietNow()) return "sessiz";
   if (pref.vibrate === "acik" && navigator.vibrate) navigator.vibrate(pref.sound === "alarm" ? [180, 70, 180] : 80);
+  if (window.AileNative && window.AileNative.available) {
+    window.AileNative.notify(title, body, kind);
+    return "gitti";
+  }
   if (!("Notification" in window) || Notification.permission !== "granted") return "izinsiz";
   const notification = new Notification(title, { body, silent: pref.sound === "yok", tag: kind });
   notification.onclick = () => { state.screen = kind === "kisisel" || kind === "saglik" ? "benim" : "bugun"; render(); };
@@ -1109,8 +1113,13 @@ function notifySettings() {
     };
   });
   document.getElementById("permit").onclick = async () => {
+    if (window.AileNative && window.AileNative.available) {
+      document.getElementById("permitNote").textContent = "İzin isteniyor…";
+      window.AileNative.requestPermission();
+      return;
+    }
     if (!("Notification" in window) || typeof Notification.requestPermission !== "function") {
-      document.getElementById("permitNote").textContent = "Bu telefon sürümünde ayarlar kaydolur. Sistem bildirimi bir sonraki adımda açılır.";
+      document.getElementById("permitNote").textContent = "Bu ortam bildirim penceresi açmıyor.";
       return;
     }
     const permission = await Notification.requestPermission();
