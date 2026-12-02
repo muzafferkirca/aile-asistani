@@ -85,6 +85,7 @@ final class LocalAppStore {
             displayName = String(email.split(separator: "@").first ?? "Ben")
         }
         loadSnapshot(for: session.userId)
+        stripDemoFamilyIfNeeded()
         phase = .ready
         Task {
             await refreshAuthStatus()
@@ -123,6 +124,8 @@ final class LocalAppStore {
         if loadSnapshot(for: id) == false {
             seedFamily()
             persist()
+        } else {
+            stripDemoFamilyIfNeeded()
         }
         phase = .ready
         Task {
@@ -130,6 +133,23 @@ final class LocalAppStore {
             await NotificationManager.rescheduleAll(reminders: reminders, settings: notify)
             await refreshWeatherIfNeeded(force: true)
         }
+    }
+
+    /// Clears the old Nehir/Eren demo family once so existing installs start empty.
+    private func stripDemoFamilyIfNeeded() {
+        let key = "native.strippedDemo.v1"
+        guard defaults.bool(forKey: key) == false else { return }
+        defaults.set(true, forKey: key)
+
+        let demoNames = Set(["Nehir", "Eren"])
+        let demoBirths = Set(["2015-10-04", "2020-01-04"])
+        let onlyDemo = !children.isEmpty && children.allSatisfy {
+            demoNames.contains($0.name) && demoBirths.contains($0.birthDate)
+        }
+        guard onlyDemo else { return }
+
+        seedFamily()
+        persist()
     }
 
     func signOut() {

@@ -1,9 +1,5 @@
 import Foundation
 
-enum AppIdentity {
-    static let ownerEmail = "muzafferkirca89@icloud.com"
-}
-
 enum AppConfig {
     static let supabaseURL: String = value(for: "SUPABASE_URL")
     static let supabaseAnonKey: String = value(for: "SUPABASE_ANON_KEY")

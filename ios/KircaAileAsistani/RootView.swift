@@ -95,7 +95,7 @@ struct IntroView: View {
 
 struct LoginView: View {
     @Environment(LocalAppStore.self) private var store
-    @State private var email = AppIdentity.ownerEmail
+    @State private var email = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {

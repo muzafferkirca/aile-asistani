@@ -102,61 +102,16 @@ final class SessionStore {
     func createFamily(label: String) async {
         if localMode {
             await run {
-                let family = UUID()
-                let nehir = Child(
-                    id: UUID(),
-                    name: "Nehir",
-                    birthDate: "2015-10-04",
-                    school: "Çekmeköy Merkez Ortaokul",
-                    grade: "6",
-                    interests: nil,
-                    goals: nil
-                )
-                let eren = Child(
-                    id: UUID(),
-                    name: "Eren",
-                    birthDate: "2020-01-04",
-                    school: "Kemal Türkler İlkokulu",
-                    grade: "1",
-                    interests: nil,
-                    goals: nil
-                )
-                familyId = family
+                familyId = UUID()
                 etiket = label
                 inviteCode = LocalVault.makeInviteCode()
-                children = [nehir, eren]
-                tasks = [
-                    FamilyTask(
-                        id: UUID(),
-                        title: "Okul çantasını hazırla",
-                        details: nil,
-                        visibility: "ortak",
-                        childId: nehir.id,
-                        dueAt: nil
-                    ),
-                    FamilyTask(
-                        id: UUID(),
-                        title: "Diş fırçala",
-                        details: nil,
-                        visibility: "ortak",
-                        childId: eren.id,
-                        dueAt: nil
-                    )
-                ]
+                children = []
+                tasks = []
                 homework = []
                 reminders = []
                 events = []
                 calendar = []
-                routinesByChild = [
-                    nehir.id.uuidString: [
-                        RoutineItem(id: UUID(), title: "Kahvaltı", startsAt: "07:30", endsAt: nil, childId: nehir.id),
-                        RoutineItem(id: UUID(), title: "Ödev saati", startsAt: "19:00", endsAt: nil, childId: nehir.id)
-                    ],
-                    eren.id.uuidString: [
-                        RoutineItem(id: UUID(), title: "Kahvaltı", startsAt: "08:00", endsAt: nil, childId: eren.id),
-                        RoutineItem(id: UUID(), title: "Uyku hazırlığı", startsAt: "20:30", endsAt: nil, childId: eren.id)
-                    ]
-                ]
+                routinesByChild = [:]
                 persistLocal()
                 phase = .ready
             }
