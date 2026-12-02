@@ -33,6 +33,32 @@ struct Child: Codable, Identifiable, Hashable {
         case terms
     }
 
+    init(
+        id: UUID,
+        name: String,
+        birthDate: String,
+        school: String? = nil,
+        grade: String? = nil,
+        interests: String? = nil,
+        goals: String? = nil,
+        notes: String? = nil,
+        schoolYear: String? = "2026-2027",
+        photoJPEG: Data? = nil,
+        terms: [TermRecord]? = [TermRecord(), TermRecord()]
+    ) {
+        self.id = id
+        self.name = name
+        self.birthDate = birthDate
+        self.school = school
+        self.grade = grade
+        self.interests = interests
+        self.goals = goals
+        self.notes = notes
+        self.schoolYear = schoolYear
+        self.photoJPEG = photoJPEG
+        self.terms = terms
+    }
+
     mutating func ensureTerms() {
         if terms == nil || terms?.count != 2 {
             terms = [TermRecord(), TermRecord()]

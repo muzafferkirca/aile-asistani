@@ -61,12 +61,12 @@ struct TodayView: View {
                     if rows.isEmpty {
                         Text("Rutin yok.").foregroundStyle(.secondary)
                     }
-                    ForEach(rows, id: \.0.id) { item, child in
+                    ForEach(rows, id: \.item.id) { row in
                         HStack {
-                            Circle().fill(child.tint).frame(width: 8, height: 8)
+                            Circle().fill(row.child.tint).frame(width: 8, height: 8)
                             VStack(alignment: .leading) {
-                                Text(item.title)
-                                Text("\(child.name) · \(item.startsAt ?? "")")
+                                Text(row.item.title)
+                                Text("\(row.child.name) · \(row.item.startsAt ?? "")")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }

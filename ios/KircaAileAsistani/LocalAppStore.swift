@@ -171,9 +171,15 @@ final class LocalAppStore {
         routinesByChild[childId.uuidString] ?? []
     }
 
-    func allRoutines() -> [(RoutineItem, Child)] {
+    struct RoutineRow: Identifiable {
+        var id: UUID { item.id }
+        let item: RoutineItem
+        let child: Child
+    }
+
+    func allRoutines() -> [RoutineRow] {
         children.flatMap { child in
-            routines(for: child.id).map { ($0, child) }
+            routines(for: child.id).map { RoutineRow(item: $0, child: child) }
         }
     }
 
