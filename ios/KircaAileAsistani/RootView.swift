@@ -19,10 +19,8 @@ struct RootView: View {
                 OnboardingView { didSeeIntro = true }
             } else {
                 switch session.phase {
-                case .loading:
+                case .loading, .needsConfig:
                     LaunchView()
-                case .needsConfig:
-                    ConfigNeededView()
                 case .signedOut:
                     LoginView()
                 case .locked:
@@ -98,26 +96,6 @@ struct OnboardingView: View {
     }
 }
 
-struct ConfigNeededView: View {
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Aile Asistanı")
-                    .font(.largeTitle.bold())
-                Text("Uygulama bu bilgisayarda yazıldı. Canlı veri için Supabase projesinin adresini ve anon anahtarını uygulama klasöründeki Secrets.plist dosyasına koy.")
-                    .foregroundStyle(.secondary)
-                Text("ios/KircaAileAsistani/Secrets.plist")
-                    .font(.footnote.monospaced())
-                Text("İlk hesap: \(AppIdentity.ownerEmail)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-    }
-}
-
 struct LockedView: View {
     @Environment(SessionStore.self) private var session
 
@@ -152,13 +130,17 @@ struct LoginView: View {
     @State private var password = ""
     @State private var showPassword = false
 
+    private var cloudReady: Bool { AppConfig.isConfigured }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Aile Asistanı")
                         .font(.largeTitle.bold())
-                    Text("Anne ve baba ayrı giriş yapar. Ortak aile bilgisi iki telefonda da durur.")
+                    Text(cloudReady
+                         ? "Anne ve baba ayrı giriş yapar. Ortak aile bilgisi iki telefonda da durur."
+                         : "E-posta ile devam et. Kayıtlar bu telefonda kalır.")
                         .foregroundStyle(.secondary)
                     TextField("E-posta", text: $email)
                         .textContentType(.username)
@@ -167,47 +149,62 @@ struct LoginView: View {
                         .autocorrectionDisabled()
                         .padding(12)
                         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
-                    HStack {
-                        Group {
-                            if showPassword {
-                                TextField("Şifre", text: $password)
-                            } else {
-                                SecureField("Şifre", text: $password)
+                    if cloudReady {
+                        HStack {
+                            Group {
+                                if showPassword {
+                                    TextField("Şifre", text: $password)
+                                } else {
+                                    SecureField("Şifre", text: $password)
+                                }
                             }
+                            .textContentType(.password)
+                            Button {
+                                showPassword.toggle()
+                            } label: {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
                         }
-                        .textContentType(.password)
-                        Button {
-                            showPassword.toggle()
-                        } label: {
-                            Image(systemName: showPassword ? "eye.slash" : "eye")
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .padding(12)
+                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .padding(12)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
                     if let message = session.message {
                         Text(message)
                             .font(.footnote)
                             .foregroundStyle(.red)
                     }
-                    Button("Giriş yap") {
-                        Task { await session.signIn(email: email, password: password) }
+                    Button(cloudReady ? "Giriş yap" : "Devam") {
+                        Task {
+                            if cloudReady {
+                                await session.signIn(email: email, password: password)
+                            } else {
+                                await session.continueLocal(email: email)
+                            }
+                        }
                     }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .disabled(session.isBusy)
-                    Button("Hesap aç") {
-                        Task { await session.signUp(email: email, password: password) }
-                    }
-                    .disabled(session.isBusy)
-                    Button("Şifremi unuttum") {
-                        Task { await session.requestReset(email: email) }
-                    }
-                    .font(.footnote)
-                    .disabled(session.isBusy)
-                    Text("Apple ile giriş, ücretli geliştirici hesabı açılınca eklenecek. Doğrulama postası iCloud kutuna gelir.")
+                    if cloudReady {
+                        Button("Hesap aç") {
+                            Task { await session.signUp(email: email, password: password) }
+                        }
+                        .disabled(session.isBusy)
+                        Button("Şifremi unuttum") {
+                            Task { await session.requestReset(email: email) }
+                        }
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .disabled(session.isBusy)
+                        Text("Apple ile giriş, ücretli geliştirici hesabı açılınca eklenecek. Doğrulama postası iCloud kutuna gelir.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("İki telefon arasında ortak bulut henüz yok. Her telefon kendi kaydını tutar.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(24)
             }
@@ -246,14 +243,16 @@ struct FamilySetupView: View {
                             .textSelection(.enabled)
                     }
                 }
-                Section("Davet kodum var") {
-                    TextField("Kod", text: $code)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Aileye katıl") {
-                        Task { await session.joinFamily(code: code, label: label) }
+                if AppConfig.isConfigured {
+                    Section("Davet kodum var") {
+                        TextField("Kod", text: $code)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Aileye katıl") {
+                            Task { await session.joinFamily(code: code, label: label) }
+                        }
+                        .disabled(session.isBusy || code.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    .disabled(session.isBusy || code.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 if let message = session.message {
                     Section {
