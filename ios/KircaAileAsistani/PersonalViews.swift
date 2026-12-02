@@ -111,7 +111,7 @@ struct MoreView: View {
                     NavigationLink {
                         LookSettingsView()
                     } label: {
-                        labeled("Görünüm", "Tema ve yazı boyutu")
+                        labeled("Görünüm", "Tema, yazı ve gökyüzü arka planı")
                     }
                     NavigationLink {
                         AskAIView()
@@ -121,7 +121,7 @@ struct MoreView: View {
                     NavigationLink {
                         EducationView()
                     } label: {
-                        labeled("Eğitim", "Günlük görev ve haftalık kelime")
+                        labeled("Eğitim", "Saatli tekrar, gün seçimi, kelime")
                     }
                     NavigationLink {
                         ReportView()

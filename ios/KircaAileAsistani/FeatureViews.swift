@@ -58,13 +58,53 @@ struct AskAIView: View {
     }
 }
 
+struct WeekdaySchedulePicker: View {
+    @Binding var weekdays: Set<Int>
+
+    private let options: [(Int, String)] = [
+        (2, "Pzt"), (3, "Sal"), (4, "Çar"), (5, "Per"), (6, "Cum"), (7, "Cmt"), (1, "Paz")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button("Hafta içi") { weekdays = [2, 3, 4, 5, 6] }
+                Button("Hafta sonu") { weekdays = [1, 7] }
+                Button("Her gün") { weekdays = Set(1...7) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            HStack(spacing: 6) {
+                ForEach(options, id: \.0) { day, label in
+                    Button(label) {
+                        if weekdays.contains(day) {
+                            weekdays.remove(day)
+                        } else {
+                            weekdays.insert(day)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(weekdays.contains(day) ? Color.accentColor : Color.secondary)
+                    .controlSize(.small)
+                }
+            }
+            Text("Seçilen günlerde aynı saatte tekrar eder.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct EducationView: View {
     @Environment(LocalAppStore.self) private var store
     @State private var childId: UUID?
     @State private var count = "10"
     @State private var time = "19:00"
+    @State private var wordDays: Set<Int> = [2, 3, 4, 5, 6]
     @State private var dailyTitle = ""
     @State private var dailyTime = "21:00"
+    @State private var dailyDays: Set<Int> = Set(1...7)
     @State private var draft: EducationPlan?
     @State private var note = ""
     @State private var busy = false
@@ -72,7 +112,7 @@ struct EducationView: View {
     var body: some View {
         Form {
             Section {
-                Text("Haftalık liste sınıfa göre hazırlanır. İsim ve okul gitmez. Sen başlatmadan akşam sorusu olmaz.")
+                Text("Liste sınıfa göre hazırlanır. İsim ve okul gitmez. Seçtiğin günlerde aynı saatte tekrar eder.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -85,11 +125,19 @@ struct EducationView: View {
                 }
                 TextField("Kelime sayısı", text: $count)
                     .keyboardType(.numberPad)
-                TextField("Saat (SS:DD)", text: $time)
+                DatePicker(
+                    "Saat",
+                    selection: Binding(
+                        get: { Self.date(from: time) },
+                        set: { time = Self.clock($0) }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
+                WeekdaySchedulePicker(weekdays: $wordDays)
                 Button("Kelimeleri oluştur") {
                     Task { await makeWords() }
                 }
-                .disabled(busy || childId == nil)
+                .disabled(busy || childId == nil || wordDays.isEmpty)
                 if !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -97,25 +145,38 @@ struct EducationView: View {
                     ForEach(draft.words, id: \.self) { word in
                         Text(word).font(.footnote)
                     }
-                    Button("Her akşam sormaya başla") {
+                    Button("Programa başla") {
                         store.startPlan(draft)
                         self.draft = nil
                     }
                 }
             }
-            Section("Her gün görev") {
+            Section("Tekrarlayan görev") {
                 TextField("Örn. çanta kontrolü", text: $dailyTitle)
                 Picker("Çocuk", selection: $childId) {
                     ForEach(store.children) { child in
                         Text(child.name).tag(Optional(child.id))
                     }
                 }
-                TextField("Saat (SS:DD)", text: $dailyTime)
-                Button("Her gün ekle") {
+                DatePicker(
+                    "Saat",
+                    selection: Binding(
+                        get: { Self.date(from: dailyTime) },
+                        set: { dailyTime = Self.clock($0) }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
+                WeekdaySchedulePicker(weekdays: $dailyDays)
+                Button("Programa ekle") {
                     guard let childId else { return }
                     let title = dailyTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !title.isEmpty else { return }
-                    store.addDailyPlan(title: title, childId: childId, time: dailyTime)
+                    guard !title.isEmpty, !dailyDays.isEmpty else { return }
+                    store.addDailyPlan(
+                        title: title,
+                        childId: childId,
+                        time: dailyTime,
+                        weekdays: Array(dailyDays)
+                    )
                     dailyTitle = ""
                 }
             }
@@ -125,7 +186,11 @@ struct EducationView: View {
                     Text("Açık program yok.").foregroundStyle(.secondary)
                 }
                 ForEach(active) { plan in
-                    planRow(plan)
+                    NavigationLink {
+                        PlanDetailView(planId: plan.id)
+                    } label: {
+                        planRow(plan)
+                    }
                 }
             }
         }
@@ -138,34 +203,16 @@ struct EducationView: View {
 
     @ViewBuilder
     private func planRow(_ plan: EducationPlan) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(plan.title).font(.headline)
-                Spacer()
-                Button {
-                    store.togglePlanDone(plan.id)
-                } label: {
-                    Image(systemName: plan.doneOn == Istanbul.todayString() ? "checkmark.circle.fill" : "circle")
-                }
-            }
-            Text("\(store.childName(plan.childId)) · \(plan.cadence == "haftalik" ? "Her akşam" : "Her gün") · \(plan.time)")
+        VStack(alignment: .leading, spacing: 6) {
+            Text(plan.title).font(.headline)
+            Text("\(store.childName(plan.childId)) · \(plan.scheduleLabel)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            ForEach(plan.words, id: \.self) { word in
-                Text(word).font(.footnote)
-            }
-            if plan.kind == "kelime", Date().timeIntervalSince1970 - plan.generatedAt > 6 * 24 * 60 * 60 {
-                Button("Yeni haftanın kelimelerini oluştur") {
-                    Task {
-                        try? await store.refreshPlanWords(plan.id)
-                    }
-                }
-            }
-            Button("Programı kapat", role: .destructive) {
-                store.deactivatePlan(plan.id)
+            if let first = plan.words.first {
+                Text(first).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 
     private func makeWords() async {
@@ -175,10 +222,82 @@ struct EducationView: View {
         defer { busy = false }
         do {
             let value = max(3, min(15, Int(count) ?? 10))
-            draft = try await store.createWordDraft(childId: childId, count: value, time: time)
+            draft = try await store.createWordDraft(
+                childId: childId,
+                count: value,
+                time: time,
+                weekdays: Array(wordDays)
+            )
             note = ""
         } catch {
             note = error.localizedDescription
+        }
+    }
+
+    private static func date(from clock: String) -> Date {
+        let bits = clock.split(separator: ":").compactMap { Int($0) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Istanbul.timeZone
+        var parts = calendar.dateComponents([.year, .month, .day], from: Date())
+        parts.hour = bits.first ?? 19
+        parts.minute = bits.count > 1 ? bits[1] : 0
+        return calendar.date(from: parts) ?? Date()
+    }
+
+    private static func clock(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Istanbul.timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+}
+
+struct PlanDetailView: View {
+    @Environment(LocalAppStore.self) private var store
+    let planId: UUID
+
+    private var plan: EducationPlan? {
+        store.plans.first { $0.id == planId }
+    }
+
+    var body: some View {
+        Group {
+            if let plan {
+                List {
+                    Section {
+                        LabeledContent("Çocuk", value: store.childName(plan.childId))
+                        LabeledContent("Zaman", value: plan.scheduleLabel)
+                        LabeledContent("Bugün", value: plan.doneOn == Istanbul.todayString() ? "Tamam" : "Bekliyor")
+                    }
+                    if plan.kind == "kelime" {
+                        Section("Kelime raporu") {
+                            if plan.words.isEmpty {
+                                Text("Kelime yok.").foregroundStyle(.secondary)
+                            }
+                            ForEach(Array(plan.words.enumerated()), id: \.offset) { index, word in
+                                Text("\(index + 1). \(word)")
+                            }
+                        }
+                    }
+                    Section {
+                        Button(plan.doneOn == Istanbul.todayString() ? "Bugünü geri al" : "Bugünü tamamla") {
+                            store.togglePlanDone(plan.id)
+                        }
+                        if plan.kind == "kelime" {
+                            Button("Yeni kelimeler oluştur") {
+                                Task { try? await store.refreshPlanWords(plan.id) }
+                            }
+                        }
+                        Button("Programı kapat", role: .destructive) {
+                            store.deactivatePlan(plan.id)
+                        }
+                    }
+                }
+                .navigationTitle(plan.title)
+                .navigationBarTitleDisplayMode(.inline)
+            } else {
+                ContentUnavailableView("Program yok", systemImage: "calendar.badge.exclamationmark")
+            }
         }
     }
 }
@@ -282,6 +401,10 @@ struct LookSettingsView: View {
                 Text("Normal").tag("normal")
                 Text("Büyük").tag("large")
             }
+            Toggle("Havaya göre gökyüzü arka planı", isOn: $store.look.skyBackground)
+            Text("Açıkken Bugün ekranı hava koduna göre gökyüzü rengine bürünür.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
         .navigationTitle("Görünüm")
         .navigationBarTitleDisplayMode(.inline)
@@ -320,7 +443,16 @@ struct ReportView: View {
                     Text("Yok.").foregroundStyle(.secondary)
                 }
                 ForEach(active) { plan in
-                    Text("\(plan.title) · \(store.childName(plan.childId))")
+                    NavigationLink {
+                        PlanDetailView(planId: plan.id)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(plan.title) · \(store.childName(plan.childId))")
+                            Text(plan.scheduleLabel)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
         }

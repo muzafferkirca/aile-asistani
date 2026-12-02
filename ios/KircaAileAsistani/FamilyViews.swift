@@ -27,29 +27,39 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
-                weatherSection
-
                 Section {
                     Text("\(store.openTaskCount()) açık iş · \(store.homework.count) ödev")
                         .foregroundStyle(.secondary)
                 }
+                .listRowBackground(Color.clear)
 
                 let activePlans = store.plans.filter(\.active)
                 if !activePlans.isEmpty {
                     Section("Program") {
                         ForEach(activePlans) { plan in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(plan.title)
-                                    Text("\(store.childName(plan.childId)) · \(plan.time)")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    store.togglePlanDone(plan.id)
-                                } label: {
-                                    Image(systemName: plan.doneOn == Istanbul.todayString() ? "checkmark.circle.fill" : "circle")
+                            NavigationLink {
+                                PlanDetailView(planId: plan.id)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(plan.title)
+                                        Text("\(store.childName(plan.childId)) · \(plan.scheduleLabel)")
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                        if plan.kind == "kelime", let preview = plan.words.first {
+                                            Text(preview)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer(minLength: 8)
+                                    Button {
+                                        store.togglePlanDone(plan.id)
+                                    } label: {
+                                        Image(systemName: plan.doneOn == Istanbul.todayString() ? "checkmark.circle.fill" : "circle")
+                                    }
+                                    .buttonStyle(.borderless)
                                 }
                             }
                         }
@@ -102,6 +112,8 @@ struct TodayView: View {
                     }
                 }
 
+                weatherSection
+
                 Section("Yeni ortak görev") {
                     TextField("Başlık", text: $title)
                     Picker("Çocuk", selection: $childId) {
@@ -120,6 +132,13 @@ struct TodayView: View {
                     Text("Bildirim açıksa bu telefona yerel uyarı gider. Kesin teslim sözü yok.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+            }
+            .scrollContentBackground(store.look.skyBackground ? .hidden : .automatic)
+            .background {
+                if store.look.skyBackground {
+                    SkyBackdrop(weather: store.weather)
+                        .ignoresSafeArea()
                 }
             }
             .navigationTitle("Bugün")
@@ -151,12 +170,33 @@ struct TodayView: View {
                     Text("Ne giysin").font(.headline).padding(.top, 4)
                     ForEach(store.children) { child in
                         let warmer = (Istanbul.age(from: child.birthDate) ?? 10) < 8
+                        let tag = child.isGirl ? "Kız" : (child.isBoy ? "Erkek" : "")
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(child.name).font(.subheadline.weight(.semibold))
-                            Text(WeatherService.outfit(feels: weather.feels, rain: weather.rain, wind: weather.wind, warmer: warmer))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Text(child.name).font(.subheadline.weight(.semibold))
+                                if !tag.isEmpty {
+                                    Text(tag)
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.primary.opacity(0.08), in: Capsule())
+                                }
+                            }
+                            Text(WeatherService.outfit(
+                                feels: weather.feels,
+                                rain: weather.rain,
+                                wind: weather.wind,
+                                warmer: warmer,
+                                gender: child.gender
+                            ))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                         }
+                    }
+                    if store.children.isEmpty {
+                        Text("Çocuk ekleyince kıyafet önerisi buraya gelir.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -165,6 +205,19 @@ struct TodayView: View {
             } else {
                 Text("Hava alınıyor…").foregroundStyle(.secondary)
             }
+        }
+    }
+
+    struct SkyBackdrop: View {
+        let weather: WeatherInfo?
+
+        var body: some View {
+            let rgb = WeatherService.skyRGB(code: weather?.code ?? 2, isDay: weather?.isDay ?? true)
+            LinearGradient(
+                colors: rgb.map { Color(red: $0.0, green: $0.1, blue: $0.2) },
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
     }
 
@@ -206,30 +259,47 @@ struct ChildrenView: View {
     @Environment(LocalAppStore.self) private var store
     @State private var childMode: Child?
     @State private var showAdd = false
+    @State private var editingList = false
     @State private var newName = ""
-    @State private var newBirth = "2015-01-01"
+    @State private var newBirth = Calendar.current.date(byAdding: .year, value: -8, to: Date()) ?? Date()
+    @State private var newGender = "kız"
     @State private var newSchool = ""
     @State private var newGrade = ""
 
     var body: some View {
         NavigationStack {
-            List(store.children) { child in
-                NavigationLink(value: child) {
-                    HStack(spacing: 12) {
-                        childAvatar(child)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(child.name).font(.headline)
-                            Text(detail(child))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+            List {
+                if store.children.isEmpty {
+                    Text("Henüz çocuk yok. Sağ üstten ekle.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(store.children) { child in
+                    NavigationLink(value: child) {
+                        HStack(spacing: 12) {
+                            childAvatar(child)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(child.name).font(.headline)
+                                Text(detail(child))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
+                    .swipeActions(edge: .trailing) {
+                        Button("Sil", role: .destructive) {
+                            store.deleteChild(child.id)
+                        }
+                        Button("Çocuk modu") { childMode = child }
+                            .tint(child.tint)
+                    }
                 }
-                .swipeActions {
-                    Button("Çocuk modu") { childMode = child }
-                        .tint(child.tint)
+                .onDelete { indexSet in
+                    for index in indexSet {
+                        store.deleteChild(store.children[index].id)
+                    }
                 }
             }
+            .environment(\.editMode, .constant(editingList ? .active : .inactive))
             .navigationTitle("Aile")
             .navigationDestination(for: Child.self) { child in
                 ChildEditor(child: child)
@@ -237,6 +307,12 @@ struct ChildrenView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Image(systemName: "plus") }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(editingList ? "Tamam" : "Sil") {
+                        editingList.toggle()
+                    }
+                    .disabled(store.children.isEmpty)
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu("Çocuk modu") {
@@ -250,7 +326,13 @@ struct ChildrenView: View {
                 NavigationStack {
                     Form {
                         TextField("Ad", text: $newName)
-                        TextField("Doğum (YYYY-AA-GG)", text: $newBirth)
+                        DatePicker("Doğum tarihi", selection: $newBirth, displayedComponents: .date)
+                            .environment(\.locale, Locale(identifier: "tr_TR"))
+                        Picker("Cinsiyet", selection: $newGender) {
+                            Text("Kız").tag("kız")
+                            Text("Erkek").tag("erkek")
+                        }
+                        .pickerStyle(.segmented)
                         TextField("Okul", text: $newSchool)
                         TextField("Sınıf", text: $newGrade)
                     }
@@ -265,11 +347,14 @@ struct ChildrenView: View {
                                 guard !name.isEmpty else { return }
                                 store.addChild(
                                     name: name,
-                                    birthDate: newBirth,
+                                    birthDate: Istanbul.isoDate(from: newBirth),
+                                    gender: newGender,
                                     school: newSchool.isEmpty ? nil : newSchool,
                                     grade: newGrade.isEmpty ? nil : newGrade
                                 )
                                 newName = ""
+                                newSchool = ""
+                                newGrade = ""
                                 showAdd = false
                             }
                         }
@@ -297,7 +382,9 @@ struct ChildrenView: View {
 
     private func detail(_ child: Child) -> String {
         let age = Istanbul.age(from: child.birthDate).map { "\($0) yaş" } ?? ""
-        return [child.grade, child.school, age].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let gender = child.isGirl ? "Kız" : (child.isBoy ? "Erkek" : nil)
+        let birth = Istanbul.displayBirth(child.birthDate)
+        return [gender, child.grade, age, birth].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -307,6 +394,8 @@ struct ChildEditor: View {
     @State var child: Child
     @State private var termIndex = 0
     @State private var photoItem: PhotosPickerItem?
+    @State private var birthDate = Date()
+    @State private var gender = "kız"
 
     var body: some View {
         Form {
@@ -349,11 +438,33 @@ struct ChildEditor: View {
 
             Section("Profil") {
                 TextField("Ad", text: $child.name)
-                TextField("Doğum tarihi", text: $child.birthDate)
+                DatePicker("Doğum tarihi", selection: $birthDate, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "tr_TR"))
+                    .onChange(of: birthDate) { _, value in
+                        child.birthDate = Istanbul.isoDate(from: value)
+                    }
+                Text(Istanbul.displayBirth(child.birthDate))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Picker("Cinsiyet", selection: $gender) {
+                    Text("Kız").tag("kız")
+                    Text("Erkek").tag("erkek")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: gender) { _, value in
+                    child.gender = value
+                }
                 TextField("Okul", text: text(\.school))
                 TextField("Sınıf", text: text(\.grade))
                 TextField("Öğretim yılı", text: text(\.schoolYear))
                 TextField("Notlar", text: text(\.notes), axis: .vertical)
+            }
+
+            Section {
+                Button("Çocuğu sil", role: .destructive) {
+                    store.deleteChild(child.id)
+                    dismiss()
+                }
             }
 
             Section {
@@ -386,7 +497,12 @@ struct ChildEditor: View {
             .disabled(child.name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .navigationTitle(child.name)
-        .onAppear { child.ensureTerms() }
+        .onAppear {
+            child.ensureTerms()
+            birthDate = Istanbul.date(fromISO: child.birthDate) ?? birthDate
+            gender = child.gender ?? "kız"
+            if child.gender == nil { child.gender = gender }
+        }
     }
 
     private func stat(_ title: String, _ value: String) -> some View {
@@ -433,10 +549,12 @@ struct ChildEditor: View {
 
 extension Child {
     var tint: Color {
+        if isGirl { return Color(red: 0.72, green: 0.38, blue: 0.52) }
+        if isBoy { return Color(red: 0.22, green: 0.48, blue: 0.72) }
         switch name {
-        case "Nehir": Color(red: 0.16, green: 0.45, blue: 0.42)
-        case "Eren": Color(red: 0.76, green: 0.45, blue: 0.20)
-        default: .accentColor
+        case "Nehir": return Color(red: 0.16, green: 0.45, blue: 0.42)
+        case "Eren": return Color(red: 0.76, green: 0.45, blue: 0.20)
+        default: return .accentColor
         }
     }
 }

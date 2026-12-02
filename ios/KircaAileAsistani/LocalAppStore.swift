@@ -221,11 +221,12 @@ final class LocalAppStore {
         persist()
     }
 
-    func addChild(name: String, birthDate: String, school: String?, grade: String?) {
+    func addChild(name: String, birthDate: String, gender: String?, school: String?, grade: String?) {
         var child = Child(
             id: UUID(),
             name: name,
             birthDate: birthDate,
+            gender: gender,
             school: school,
             grade: grade,
             interests: nil,
@@ -237,6 +238,23 @@ final class LocalAppStore {
         )
         child.ensureTerms()
         children.append(child)
+        persist()
+    }
+
+    func deleteChild(_ id: UUID) {
+        children.removeAll { $0.id == id }
+        tasks = tasks.map { task in
+            var copy = task
+            if copy.childId == id { copy.childId = nil }
+            return copy
+        }
+        homework.removeAll { $0.childId == id }
+        routinesByChild.removeValue(forKey: id.uuidString)
+        plans = plans.map { plan in
+            var copy = plan
+            if copy.childId == id { copy.active = false }
+            return copy
+        }
         persist()
     }
 
@@ -369,7 +387,7 @@ final class LocalAppStore {
         persist()
     }
 
-    func createWordDraft(childId: UUID, count: Int, time: String) async throws -> EducationPlan {
+    func createWordDraft(childId: UUID, count: Int, time: String, weekdays: [Int]) async throws -> EducationPlan {
         guard let child = children.first(where: { $0.id == childId }) else {
             throw AIAssistant.AIError.failed
         }
@@ -385,7 +403,8 @@ final class LocalAppStore {
             generatedAt: Date().timeIntervalSince1970,
             active: false,
             askedOn: "",
-            doneOn: ""
+            doneOn: "",
+            weekdays: weekdays.isEmpty ? Array(1...7) : weekdays
         )
     }
 
@@ -396,7 +415,7 @@ final class LocalAppStore {
         persist()
     }
 
-    func addDailyPlan(title: String, childId: UUID, time: String) {
+    func addDailyPlan(title: String, childId: UUID, time: String, weekdays: [Int]) {
         plans.insert(
             EducationPlan(
                 id: UUID(),
@@ -409,7 +428,8 @@ final class LocalAppStore {
                 generatedAt: Date().timeIntervalSince1970,
                 active: true,
                 askedOn: "",
-                doneOn: ""
+                doneOn: "",
+                weekdays: weekdays.isEmpty ? Array(1...7) : weekdays
             ),
             at: 0
         )
@@ -441,6 +461,7 @@ final class LocalAppStore {
 
     func checkDuePlans() async {
         let today = Istanbul.todayString()
+        let weekday = Istanbul.weekday()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Istanbul.timeZone
         let parts = calendar.dateComponents([.hour, .minute], from: Date())
@@ -449,6 +470,7 @@ final class LocalAppStore {
         for index in plans.indices {
             var plan = plans[index]
             guard plan.active, plan.doneOn != today, plan.askedOn != today else { continue }
+            guard plan.runs(onWeekday: weekday) else { continue }
             let bits = plan.time.split(separator: ":").compactMap { Int($0) }
             guard bits.count >= 2 else { continue }
             if minutes < bits[0] * 60 + bits[1] { continue }
@@ -456,7 +478,7 @@ final class LocalAppStore {
             plans[index] = plan
             changed = true
             let sample = plan.words.prefix(3).joined(separator: ", ")
-            let detail = "\(childName(plan.childId)) · \(plan.time)" + (sample.isEmpty ? "" : " · \(sample)")
+            let detail = "\(childName(plan.childId)) · \(plan.scheduleLabel)" + (sample.isEmpty ? "" : " · \(sample)")
             await NotificationManager.notifySharedTask(title: "\(plan.title): \(detail)", settings: notify)
         }
         if changed { persist() }

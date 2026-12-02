@@ -16,6 +16,7 @@ struct Child: Codable, Identifiable, Hashable {
     let id: UUID
     var name: String
     var birthDate: String
+    var gender: String?
     var school: String?
     var grade: String?
     var interests: String?
@@ -26,7 +27,7 @@ struct Child: Codable, Identifiable, Hashable {
     var terms: [TermRecord]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, school, grade, interests, goals, notes
+        case id, name, gender, school, grade, interests, goals, notes
         case birthDate = "birth_date"
         case schoolYear = "school_year"
         case photoJPEG = "photo_jpeg"
@@ -37,6 +38,7 @@ struct Child: Codable, Identifiable, Hashable {
         id: UUID,
         name: String,
         birthDate: String,
+        gender: String? = nil,
         school: String? = nil,
         grade: String? = nil,
         interests: String? = nil,
@@ -49,6 +51,7 @@ struct Child: Codable, Identifiable, Hashable {
         self.id = id
         self.name = name
         self.birthDate = birthDate
+        self.gender = gender
         self.school = school
         self.grade = grade
         self.interests = interests
@@ -58,6 +61,9 @@ struct Child: Codable, Identifiable, Hashable {
         self.photoJPEG = photoJPEG
         self.terms = terms
     }
+
+    var isGirl: Bool { gender == "kız" }
+    var isBoy: Bool { gender == "erkek" }
 
     mutating func ensureTerms() {
         if terms == nil || terms?.count != 2 {
@@ -88,6 +94,27 @@ struct EducationPlan: Codable, Identifiable, Hashable {
     var active: Bool
     var askedOn: String
     var doneOn: String
+    /// Calendar weekday numbers: 1=Pazar … 7=Cumartesi. Nil/empty → her gün.
+    var weekdays: [Int]?
+
+    var effectiveWeekdays: [Int] {
+        let values = weekdays ?? []
+        return values.isEmpty ? Array(1...7) : values.sorted()
+    }
+
+    func runs(onWeekday day: Int) -> Bool {
+        effectiveWeekdays.contains(day)
+    }
+
+    var scheduleLabel: String {
+        let set = Set(effectiveWeekdays)
+        if set.count == 7 { return "Her gün · \(time)" }
+        if set == Set([2, 3, 4, 5, 6]) { return "Hafta içi · \(time)" }
+        if set == Set([1, 7]) { return "Hafta sonu · \(time)" }
+        let names = [1: "Paz", 2: "Pzt", 3: "Sal", 4: "Çar", 5: "Per", 6: "Cum", 7: "Cmt"]
+        let days = effectiveWeekdays.compactMap { names[$0] }.joined(separator: ", ")
+        return "\(days) · \(time)"
+    }
 }
 
 struct AskRecord: Codable, Identifiable, Hashable {
@@ -110,6 +137,24 @@ struct HatMessage: Codable, Identifiable, Hashable {
 struct LookSettings: Codable, Hashable {
     var theme: String = "light"
     var textSize: String = "normal"
+    var skyBackground: Bool = true
+
+    enum CodingKeys: String, CodingKey {
+        case theme, textSize, skyBackground
+    }
+
+    init(theme: String = "light", textSize: String = "normal", skyBackground: Bool = true) {
+        self.theme = theme
+        self.textSize = textSize
+        self.skyBackground = skyBackground
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try container.decodeIfPresent(String.self, forKey: .theme) ?? "light"
+        textSize = try container.decodeIfPresent(String.self, forKey: .textSize) ?? "normal"
+        skyBackground = try container.decodeIfPresent(Bool.self, forKey: .skyBackground) ?? true
+    }
 }
 
 struct WeatherInfo: Codable, Hashable {

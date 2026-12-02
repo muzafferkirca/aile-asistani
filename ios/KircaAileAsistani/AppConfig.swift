@@ -41,15 +41,43 @@ enum Istanbul {
     }
 
     static func age(from iso: String) -> Int? {
+        guard let date = date(fromISO: iso) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.dateComponents([.year], from: date, to: Date()).year
+    }
+
+    static func date(fromISO iso: String) -> Date? {
         let parts = iso.prefix(10).split(separator: "-")
         guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else {
             return nil
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let birth = DateComponents(year: year, month: month, day: day)
-        guard let date = calendar.date(from: birth) else { return nil }
-        return calendar.dateComponents([.year], from: date, to: Date()).year
+        return calendar.date(from: DateComponents(year: year, month: month, day: day))
+    }
+
+    static func isoDate(from date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    static func displayBirth(_ iso: String) -> String {
+        guard let date = date(fromISO: iso) else { return iso }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .long
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
+    }
+
+    static func weekday(of date: Date = Date()) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.component(.weekday, from: date)
     }
 
     static func timestamp(from date: Date) -> String {
