@@ -1,13 +1,12 @@
 name: TestFlight
 
-# main'e ios/phone değişikliği gelince otomatik; elle de çalıştırılabilir.
+# main'e ios değişikliği gelince otomatik; elle de çalıştırılabilir.
 # Secrets: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY
 on:
   push:
     branches: [main]
     paths:
       - "ios/**"
-      - "phone/**"
       - ".github/workflows/testflight.yml"
   workflow_dispatch:
 
@@ -40,14 +39,17 @@ jobs:
           printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey.p8"
           echo "KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
 
-      - name: Verify Web UI sources
+      - name: Verify native sources
         run: |
           set -euo pipefail
-          test -f ios/KircaAileAsistani/Web/index.html
-          test -f ios/KircaAileAsistani/Web/icons/icon-180.png
-          test -f ios/KircaAileAsistani/WebAppView.swift
-          grep -q 'Copy Web UI' ios/KircaAileAsistani.xcodeproj/project.pbxproj
-          wc -c ios/KircaAileAsistani/Web/index.html
+          test -f ios/KircaAileAsistani/RootView.swift
+          test -f ios/KircaAileAsistani/LocalAppStore.swift
+          test -f ios/KircaAileAsistani/NotificationManager.swift
+          test -f ios/KircaAileAsistani/NotificationSettingsView.swift
+          test -f ios/KircaAileAsistani/FamilyViews.swift
+          test ! -f ios/KircaAileAsistani/WebAppView.swift
+          ! grep -q 'Copy Web UI' ios/KircaAileAsistani.xcodeproj/project.pbxproj
+          grep -q 'LocalAppStore' ios/KircaAileAsistani/RootView.swift
 
       - name: Archive
         run: |
@@ -64,20 +66,18 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO
 
-      - name: Verify Web UI inside archive
+      - name: Verify native archive
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/Aile.xcarchive/Products/Applications/KircaAileAsistani.app"
           test -d "$APP"
-          if [ ! -f "$APP/Web/index.html" ]; then
-            echo "::error::Web/index.html arşivde yok"
+          if [ -d "$APP/Web" ] || [ -f "$APP/Web/index.html" ]; then
+            echo "::error::Native build should not embed Web UI"
             find "$APP" -maxdepth 3 -type f | sort
             exit 1
           fi
-          SIZE=$(wc -c < "$APP/Web/index.html")
-          echo "Archive Web/index.html bytes=$SIZE"
-          test "$SIZE" -gt 10000
-          test -f "$APP/Web/icons/icon-180.png"
+          test -f "$APP/Info.plist"
+          echo "Native archive OK"
 
       - name: Upload to TestFlight
         run: |

@@ -18,7 +18,7 @@ struct MainTabView: View {
 }
 
 struct TodayView: View {
-    @Environment(SessionStore.self) private var session
+    @Environment(LocalAppStore.self) private var store
     @State private var title = ""
     @State private var childId: UUID?
 
@@ -26,23 +26,23 @@ struct TodayView: View {
         NavigationStack {
             List {
                 Section("Ortak görev") {
-                    if session.tasks.isEmpty {
+                    if store.tasks.isEmpty {
                         Text("Bugün için görev yok.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(session.tasks) { task in
+                    ForEach(store.tasks) { task in
                         taskRow(task)
                     }
                 }
                 Section("Ödev") {
-                    if session.homework.isEmpty {
+                    if store.homework.isEmpty {
                         Text("Açık ödev yok.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(session.homework) { item in
+                    ForEach(store.homework) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.title)
-                            Text("\(session.childName(item.childId)) · \(item.lessonName ?? "Ders")")
+                            Text("\(store.childName(item.childId)) · \(item.lessonName ?? "Ders")")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             if let due = item.dueOn {
@@ -57,43 +57,28 @@ struct TodayView: View {
                     TextField("Başlık", text: $title)
                     Picker("Çocuk", selection: $childId) {
                         Text("Aile").tag(nil as UUID?)
-                        ForEach(session.children) { child in
+                        ForEach(store.children) { child in
                             Text(child.name).tag(Optional(child.id))
                         }
                     }
                     Button("Ekle") {
                         let taskTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !taskTitle.isEmpty else { return }
-                        Task {
-                            await session.addTask(title: taskTitle, childId: childId)
-                            title = ""
-                        }
+                        store.addTask(title: taskTitle, childId: childId)
+                        title = ""
                     }
-                    .disabled(session.isBusy)
-                    Text("Bu görev varsayılan olarak iki telefona bildirim için işaretlenir. iOS bildirimi kesin teslim etmez.")
+                    Text("Ortak görev eklenince, bildirim açıksa bu telefona yerel uyarı gider. Kesin teslim sözü yok.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Bugün")
-            .refreshable { await session.reload() }
-            .toolbar { refresh }
-        }
-    }
-
-    private var refresh: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                Task { await session.reload() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
         }
     }
 
     @ViewBuilder
     private func taskRow(_ task: FamilyTask) -> some View {
-        let status = session.status(for: task)
+        let status = store.status(for: task)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Circle()
@@ -105,12 +90,12 @@ struct TodayView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text(session.childName(task.childId))
+            Text(store.childName(task.childId))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if status != "tamamlandi" {
                 Button("Tamamlandı") {
-                    Task { await session.complete(task: task, childId: task.childId) }
+                    store.complete(task: task, childId: task.childId)
                 }
                 .font(.footnote)
             }
@@ -118,7 +103,7 @@ struct TodayView: View {
     }
 
     private func tint(for childId: UUID?) -> Color {
-        guard let childId, let child = session.children.first(where: { $0.id == childId }) else {
+        guard let childId, let child = store.children.first(where: { $0.id == childId }) else {
             return .accentColor
         }
         return child.tint
@@ -135,12 +120,17 @@ struct TodayView: View {
 }
 
 struct ChildrenView: View {
-    @Environment(SessionStore.self) private var session
+    @Environment(LocalAppStore.self) private var store
     @State private var childMode: Child?
+    @State private var showAdd = false
+    @State private var newName = ""
+    @State private var newBirth = "2015-01-01"
+    @State private var newSchool = ""
+    @State private var newGrade = ""
 
     var body: some View {
         NavigationStack {
-            List(session.children) { child in
+            List(store.children) { child in
                 NavigationLink(value: child) {
                     HStack(spacing: 12) {
                         Circle()
@@ -165,9 +155,46 @@ struct ChildrenView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
                     Menu("Çocuk modu") {
-                        ForEach(session.children) { child in
+                        ForEach(store.children) { child in
                             Button(child.name) { childMode = child }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showAdd) {
+                NavigationStack {
+                    Form {
+                        TextField("Ad", text: $newName)
+                        TextField("Doğum (YYYY-AA-GG)", text: $newBirth)
+                        TextField("Okul", text: $newSchool)
+                        TextField("Sınıf", text: $newGrade)
+                    }
+                    .navigationTitle("Çocuk ekle")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Vazgeç") { showAdd = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Ekle") {
+                                let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !name.isEmpty else { return }
+                                store.addChild(
+                                    name: name,
+                                    birthDate: newBirth,
+                                    school: newSchool.isEmpty ? nil : newSchool,
+                                    grade: newGrade.isEmpty ? nil : newGrade
+                                )
+                                newName = ""
+                                showAdd = false
+                            }
                         }
                     }
                 }
@@ -185,7 +212,7 @@ struct ChildrenView: View {
 }
 
 struct ChildEditor: View {
-    @Environment(SessionStore.self) private var session
+    @Environment(LocalAppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var child: Child
 
@@ -198,13 +225,10 @@ struct ChildEditor: View {
             TextField("İlgi alanları", text: text(\.interests))
             TextField("Hedefler", text: text(\.goals))
             Button("Kaydet") {
-                Task {
-                    if await session.save(child: child) {
-                        dismiss()
-                    }
-                }
+                store.save(child: child)
+                dismiss()
             }
-            .disabled(session.isBusy || child.name.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(child.name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .navigationTitle(child.name)
     }
