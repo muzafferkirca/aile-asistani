@@ -1,5 +1,17 @@
 import Foundation
 
+struct ExamRecord: Codable, Hashable {
+    var lesson: String = ""
+    var score: String = ""
+    var date: String = ""
+    var note: String = ""
+}
+
+struct TermRecord: Codable, Hashable {
+    var exams: [ExamRecord] = [ExamRecord(), ExamRecord()]
+    var karne: String = ""
+}
+
 struct Child: Codable, Identifiable, Hashable {
     let id: UUID
     var name: String
@@ -8,11 +20,83 @@ struct Child: Codable, Identifiable, Hashable {
     var grade: String?
     var interests: String?
     var goals: String?
+    var notes: String?
+    var schoolYear: String?
+    var photoJPEG: Data?
+    var terms: [TermRecord]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, school, grade, interests, goals
+        case id, name, school, grade, interests, goals, notes
         case birthDate = "birth_date"
+        case schoolYear = "school_year"
+        case photoJPEG = "photo_jpeg"
+        case terms
     }
+
+    mutating func ensureTerms() {
+        if terms == nil || terms?.count != 2 {
+            terms = [TermRecord(), TermRecord()]
+        }
+        if schoolYear == nil || schoolYear?.isEmpty == true {
+            schoolYear = "2026-2027"
+        }
+    }
+
+    func termAverage(_ index: Int) -> String {
+        guard let terms, terms.indices.contains(index) else { return "–" }
+        let scores = terms[index].exams.compactMap { Double($0.score.replacingOccurrences(of: ",", with: ".")) }
+        guard !scores.isEmpty else { return "–" }
+        return String(Int((scores.reduce(0, +) / Double(scores.count)).rounded()))
+    }
+}
+
+struct EducationPlan: Codable, Identifiable, Hashable {
+    let id: UUID
+    var childId: UUID
+    var cadence: String
+    var time: String
+    var title: String
+    var kind: String
+    var words: [String]
+    var generatedAt: TimeInterval
+    var active: Bool
+    var askedOn: String
+    var doneOn: String
+}
+
+struct AskRecord: Codable, Identifiable, Hashable {
+    let id: UUID
+    var question: String
+    var answer: String
+    var at: TimeInterval
+    var addedAsTask: Bool
+}
+
+struct HatMessage: Codable, Identifiable, Hashable {
+    let id: UUID
+    var from: String
+    var name: String
+    var text: String
+    var kind: String
+    var at: TimeInterval
+}
+
+struct LookSettings: Codable, Hashable {
+    var theme: String = "light"
+    var textSize: String = "normal"
+}
+
+struct WeatherInfo: Codable, Hashable {
+    var at: TimeInterval
+    var place: String
+    var temp: Double
+    var feels: Double
+    var wind: Double
+    var rain: Int
+    var label: String
+    var code: Int
+    var isDay: Bool
+    var error: Bool = false
 }
 
 struct FamilyTask: Codable, Identifiable, Hashable {

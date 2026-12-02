@@ -28,6 +28,9 @@ struct KircaAileAsistaniApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                .preferredColorScheme(store.look.theme == "dark" ? .dark : (store.look.theme == "light" ? .light : nil))
+                .dynamicTypeSize(store.look.textSize == "large" ? .xLarge : .medium)
+                .tint(store.look.theme == "violet" ? Color(red: 0.23, green: 0.18, blue: 0.53) : Color(red: 0.16, green: 0.42, blue: 0.36))
         }
     }
 }

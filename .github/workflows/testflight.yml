@@ -47,9 +47,14 @@ jobs:
           test -f ios/KircaAileAsistani/NotificationManager.swift
           test -f ios/KircaAileAsistani/NotificationSettingsView.swift
           test -f ios/KircaAileAsistani/FamilyViews.swift
+          test -f ios/KircaAileAsistani/FeatureViews.swift
+          test -f ios/KircaAileAsistani/WeatherService.swift
+          test -f ios/KircaAileAsistani/AIAssistant.swift
           test ! -f ios/KircaAileAsistani/WebAppView.swift
           ! grep -q 'Copy Web UI' ios/KircaAileAsistani.xcodeproj/project.pbxproj
           grep -q 'LocalAppStore' ios/KircaAileAsistani/RootView.swift
+          grep -q 'AskAIView' ios/KircaAileAsistani/FeatureViews.swift
+          grep -q 'ParentLineView' ios/KircaAileAsistani/FeatureViews.swift
 
       - name: Archive
         run: |

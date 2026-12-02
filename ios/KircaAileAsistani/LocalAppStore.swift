@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import UIKit
 
 @MainActor
 @Observable
@@ -15,9 +16,9 @@ final class LocalAppStore {
     var email = ""
     var userId: UUID?
     var message: String?
-    var isBusy = false
     var authStatus: UNAuthorizationStatus = .notDetermined
     var permitNote = ""
+    var displayName = ""
 
     var children: [Child] = []
     var tasks: [FamilyTask] = []
@@ -26,7 +27,12 @@ final class LocalAppStore {
     var events: [TaskEvent] = []
     var calendar: [CalendarEvent] = []
     var routinesByChild: [String: [RoutineItem]] = [:]
+    var plans: [EducationPlan] = []
+    var asks: [AskRecord] = []
+    var hat: [HatMessage] = []
+    var weather: WeatherInfo?
     var notify = NotificationSettings()
+    var look = LookSettings()
     var sharedTaskAlerts = true
 
     private let defaults = UserDefaults.standard
@@ -34,12 +40,15 @@ final class LocalAppStore {
     private let sessionKey = "native.session"
     private let introKey = "native.seenIntro"
     private let notifyKey = "native.notify"
+    private let lookKey = "native.look"
     private let sharedAlertsKey = "native.sharedTaskAlerts"
+    private let hatKey = "native.hat"
+    private let nameKey = "native.displayName"
 
     static let introPages: [(String, String)] = [
-        ("Bugün", "Günün görevleri ve hatırlatmaları tek ekranda."),
+        ("Bugün", "Günün görevleri, hava ve hatırlatmalar tek ekranda."),
         ("Bildirim asistanı", "Kişisel ve ortak uyarılar bu telefonda yerel bildirimle çalışır."),
-        ("Aile", "Çocuk profilleri ve görevler cihazda saklanır.")
+        ("Aile", "Çocuk profilleri, eğitim ve ebeveyn hattı cihazda saklanır.")
     ]
 
     init() {
@@ -51,7 +60,16 @@ final class LocalAppStore {
            let decoded = try? JSONDecoder().decode(NotificationSettings.self, from: data) {
             notify = decoded
         }
+        if let data = defaults.data(forKey: lookKey),
+           let decoded = try? JSONDecoder().decode(LookSettings.self, from: data) {
+            look = decoded
+        }
+        if let data = defaults.data(forKey: hatKey),
+           let decoded = try? JSONDecoder().decode([HatMessage].self, from: data) {
+            hat = decoded
+        }
         sharedTaskAlerts = defaults.object(forKey: sharedAlertsKey) as? Bool ?? true
+        displayName = defaults.string(forKey: nameKey) ?? ""
 
         let seenIntro = defaults.bool(forKey: introKey)
         guard let sessionData = defaults.data(forKey: sessionKey),
@@ -63,9 +81,16 @@ final class LocalAppStore {
 
         email = session.email
         userId = session.userId
+        if displayName.isEmpty {
+            displayName = String(email.split(separator: "@").first ?? "Ben")
+        }
         loadSnapshot(for: session.userId)
         phase = .ready
-        Task { await refreshAuthStatus() }
+        Task {
+            await refreshAuthStatus()
+            await refreshWeatherIfNeeded()
+            await checkDuePlans()
+        }
     }
 
     func finishIntro() {
@@ -74,11 +99,7 @@ final class LocalAppStore {
     }
 
     func nextIntro() {
-        if introPage >= Self.introPages.count - 1 {
-            finishIntro()
-        } else {
-            introPage += 1
-        }
+        if introPage >= Self.introPages.count - 1 { finishIntro() } else { introPage += 1 }
     }
 
     func continueWithEmail(_ raw: String) {
@@ -91,11 +112,14 @@ final class LocalAppStore {
         email = trimmed
         let id = stableUserId(for: trimmed)
         userId = id
+        if displayName.isEmpty {
+            displayName = String(trimmed.split(separator: "@").first ?? "Ben")
+            defaults.set(displayName, forKey: nameKey)
+        }
         if let data = try? JSONEncoder().encode(PersistedSession(email: trimmed, userId: id)) {
             defaults.set(data, forKey: sessionKey)
         }
         defaults.set(true, forKey: introKey)
-
         if loadSnapshot(for: id) == false {
             seedFamily()
             persist()
@@ -104,6 +128,7 @@ final class LocalAppStore {
         Task {
             await refreshAuthStatus()
             await NotificationManager.rescheduleAll(reminders: reminders, settings: notify)
+            await refreshWeatherIfNeeded(force: true)
         }
     }
 
@@ -118,6 +143,9 @@ final class LocalAppStore {
         events = []
         calendar = []
         routinesByChild = [:]
+        plans = []
+        asks = []
+        weather = nil
         phase = .login
         message = nil
     }
@@ -131,38 +159,66 @@ final class LocalAppStore {
         events.first(where: { $0.taskId == task.id && $0.occurrenceDate == day })?.status ?? "bekliyor"
     }
 
+    func openTaskCount() -> Int {
+        tasks.filter { status(for: $0) != "tamamlandi" }.count
+    }
+
+    func doneTaskCount() -> Int {
+        tasks.filter { status(for: $0) == "tamamlandi" }.count
+    }
+
     func routines(for childId: UUID) -> [RoutineItem] {
         routinesByChild[childId.uuidString] ?? []
     }
 
+    func allRoutines() -> [(RoutineItem, Child)] {
+        children.flatMap { child in
+            routines(for: child.id).map { ($0, child) }
+        }
+    }
+
     func save(child: Child) {
-        if let index = children.firstIndex(where: { $0.id == child.id }) {
-            children[index] = child
+        var item = child
+        item.ensureTerms()
+        if let index = children.firstIndex(where: { $0.id == item.id }) {
+            children[index] = item
         } else {
-            children.append(child)
+            children.append(item)
         }
         persist()
     }
 
+    func setChildPhoto(_ childId: UUID, image: UIImage) {
+        guard let index = children.firstIndex(where: { $0.id == childId }) else { return }
+        let resized = image.resized(maxSide: 900)
+        children[index].photoJPEG = resized.jpegData(compressionQuality: 0.82)
+        persist()
+    }
+
     func addChild(name: String, birthDate: String, school: String?, grade: String?) {
-        let child = Child(
+        var child = Child(
             id: UUID(),
             name: name,
             birthDate: birthDate,
             school: school,
             grade: grade,
             interests: nil,
-            goals: nil
+            goals: nil,
+            notes: nil,
+            schoolYear: "2026-2027",
+            photoJPEG: nil,
+            terms: [TermRecord(), TermRecord()]
         )
+        child.ensureTerms()
         children.append(child)
         persist()
     }
 
-    func addTask(title: String, childId: UUID?) {
+    func addTask(title: String, childId: UUID?, kind: String = "rutin") {
         let task = FamilyTask(
             id: UUID(),
             title: title,
-            details: nil,
+            details: kind,
             visibility: "ortak",
             childId: childId,
             dueAt: nil
@@ -187,13 +243,16 @@ final class LocalAppStore {
         persist()
     }
 
-    func addReminder(title: String, remindAt: Date) {
-        let item = Reminder(
-            id: UUID(),
-            title: title,
-            details: nil,
-            remindAt: Istanbul.timestamp(from: remindAt)
+    func addHomework(title: String, childId: UUID, lesson: String, dueOn: String) {
+        homework.insert(
+            Homework(id: UUID(), title: title, lessonName: lesson, childId: childId, dueOn: dueOn),
+            at: 0
         )
+        persist()
+    }
+
+    func addReminder(title: String, remindAt: Date) {
+        let item = Reminder(id: UUID(), title: title, details: nil, remindAt: Istanbul.timestamp(from: remindAt))
         reminders.insert(item, at: 0)
         persist()
         Task {
@@ -214,12 +273,7 @@ final class LocalAppStore {
 
     func addCalendar(title: String, startsAt: Date) {
         calendar.insert(
-            CalendarEvent(
-                id: UUID(),
-                title: title,
-                startsAt: Istanbul.timestamp(from: startsAt),
-                visibility: "ortak"
-            ),
+            CalendarEvent(id: UUID(), title: title, startsAt: Istanbul.timestamp(from: startsAt), visibility: "ortak"),
             at: 0
         )
         persist()
@@ -231,6 +285,17 @@ final class LocalAppStore {
         }
         defaults.set(sharedTaskAlerts, forKey: sharedAlertsKey)
         Task { await NotificationManager.rescheduleAll(reminders: reminders, settings: notify) }
+    }
+
+    func saveLook() {
+        if let data = try? JSONEncoder().encode(look) {
+            defaults.set(data, forKey: lookKey)
+        }
+    }
+
+    func saveDisplayName(_ name: String) {
+        displayName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        defaults.set(displayName, forKey: nameKey)
     }
 
     func refreshAuthStatus() async {
@@ -251,14 +316,146 @@ final class LocalAppStore {
         await refreshAuthStatus()
         let result = await NotificationManager.fireTest(kind: kind, settings: notify)
         switch result {
-        case .sent:
-            permitNote = "Deneme gitti."
-        case .quiet:
-            permitNote = "Bu tür veya sessiz saat kapalı."
-        case .disabled:
-            permitNote = "Bildirimler kapalı."
-        case .denied:
-            permitNote = "Önce bildirim izni gerekir."
+        case .sent: permitNote = "Deneme gitti."
+        case .quiet: permitNote = "Bu tür veya sessiz saat kapalı."
+        case .disabled: permitNote = "Bildirimler kapalı."
+        case .denied: permitNote = "Önce bildirim izni gerekir."
+        }
+    }
+
+    func refreshWeatherIfNeeded(force: Bool = false) async {
+        if !force, let weather, Date().timeIntervalSince1970 - weather.at < 30 * 60 { return }
+        weather = await WeatherService.shared.load()
+    }
+
+    func askAI(question raw: String) async throws {
+        let scrubbed = AIAssistant.scrub(raw, email: email, children: children)
+        let answer = try await AIAssistant.ask(scrubbed)
+        asks.append(AskRecord(id: UUID(), question: scrubbed, answer: answer, at: Date().timeIntervalSince1970, addedAsTask: false))
+        asks = Array(asks.suffix(8))
+        persist()
+    }
+
+    func addAskAsTask(_ ask: AskRecord) {
+        guard let index = asks.firstIndex(where: { $0.id == ask.id }) else { return }
+        addTask(title: String(ask.question.prefix(80)), childId: nil, kind: "egitim")
+        asks[index].addedAsTask = true
+        persist()
+    }
+
+    func createWordDraft(childId: UUID, count: Int, time: String) async throws -> EducationPlan {
+        guard let child = children.first(where: { $0.id == childId }) else {
+            throw AIAssistant.AIError.failed
+        }
+        let words = try await AIAssistant.createWords(grade: child.grade ?? "sınıf", count: count)
+        return EducationPlan(
+            id: UUID(),
+            childId: childId,
+            cadence: "haftalik",
+            time: time,
+            title: "İngilizce kelime",
+            kind: "kelime",
+            words: words,
+            generatedAt: Date().timeIntervalSince1970,
+            active: false,
+            askedOn: "",
+            doneOn: ""
+        )
+    }
+
+    func startPlan(_ plan: EducationPlan) {
+        var item = plan
+        item.active = true
+        plans.insert(item, at: 0)
+        persist()
+    }
+
+    func addDailyPlan(title: String, childId: UUID, time: String) {
+        plans.insert(
+            EducationPlan(
+                id: UUID(),
+                childId: childId,
+                cadence: "gunluk",
+                time: time,
+                title: title,
+                kind: "gorev",
+                words: [],
+                generatedAt: Date().timeIntervalSince1970,
+                active: true,
+                askedOn: "",
+                doneOn: ""
+            ),
+            at: 0
+        )
+        persist()
+    }
+
+    func togglePlanDone(_ id: UUID) {
+        guard let index = plans.firstIndex(where: { $0.id == id }) else { return }
+        let today = Istanbul.todayString()
+        plans[index].doneOn = plans[index].doneOn == today ? "" : today
+        persist()
+    }
+
+    func deactivatePlan(_ id: UUID) {
+        guard let index = plans.firstIndex(where: { $0.id == id }) else { return }
+        plans[index].active = false
+        persist()
+    }
+
+    func refreshPlanWords(_ id: UUID) async throws {
+        guard let index = plans.firstIndex(where: { $0.id == id }) else { return }
+        let childId = plans[index].childId
+        guard let child = children.first(where: { $0.id == childId }) else { return }
+        let words = try await AIAssistant.createWords(grade: child.grade ?? "sınıf", count: max(3, plans[index].words.count))
+        plans[index].words = words
+        plans[index].generatedAt = Date().timeIntervalSince1970
+        persist()
+    }
+
+    func checkDuePlans() async {
+        let today = Istanbul.todayString()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Istanbul.timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: Date())
+        let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        var changed = false
+        for index in plans.indices {
+            var plan = plans[index]
+            guard plan.active, plan.doneOn != today, plan.askedOn != today else { continue }
+            let bits = plan.time.split(separator: ":").compactMap { Int($0) }
+            guard bits.count >= 2 else { continue }
+            if minutes < bits[0] * 60 + bits[1] { continue }
+            plan.askedOn = today
+            plans[index] = plan
+            changed = true
+            let sample = plan.words.prefix(3).joined(separator: ", ")
+            let detail = "\(childName(plan.childId)) · \(plan.time)" + (sample.isEmpty ? "" : " · \(sample)")
+            await NotificationManager.notifySharedTask(title: "\(plan.title): \(detail)", settings: notify)
+        }
+        if changed { persist() }
+    }
+
+    func sendHat(text: String) {
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        guard !trimmed.isEmpty else { return }
+        hat.append(
+            HatMessage(
+                id: UUID(),
+                from: email,
+                name: displayName.isEmpty ? "Ben" : displayName,
+                text: trimmed,
+                kind: "yazi",
+                at: Date().timeIntervalSince1970
+            )
+        )
+        hat = Array(hat.suffix(80))
+        saveHat()
+    }
+
+    private func saveHat() {
+        if let data = try? JSONEncoder().encode(hat) {
+            defaults.set(data, forKey: hatKey)
         }
     }
 
@@ -275,6 +472,8 @@ final class LocalAppStore {
         var events: [TaskEvent]
         var calendar: [CalendarEvent]
         var routinesByChild: [String: [RoutineItem]]
+        var plans: [EducationPlan]?
+        var asks: [AskRecord]?
     }
 
     @discardableResult
@@ -282,13 +481,19 @@ final class LocalAppStore {
         guard let data = defaults.data(forKey: snapshotKeyPrefix + userId.uuidString),
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
         else { return false }
-        children = snapshot.children
+        children = snapshot.children.map { child in
+            var copy = child
+            copy.ensureTerms()
+            return copy
+        }
         tasks = snapshot.tasks
         homework = snapshot.homework
         reminders = snapshot.reminders
         events = snapshot.events
         calendar = snapshot.calendar
         routinesByChild = snapshot.routinesByChild
+        plans = snapshot.plans ?? []
+        asks = snapshot.asks ?? []
         return true
     }
 
@@ -301,7 +506,9 @@ final class LocalAppStore {
             reminders: reminders,
             events: events,
             calendar: calendar,
-            routinesByChild: routinesByChild
+            routinesByChild: routinesByChild,
+            plans: plans,
+            asks: asks
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: snapshotKeyPrefix + userId.uuidString)
@@ -318,57 +525,4 @@ final class LocalAppStore {
         return id
     }
 
-    private func seedFamily() {
-        let nehir = Child(
-            id: UUID(),
-            name: "Nehir",
-            birthDate: "2015-10-04",
-            school: "Çekmeköy Merkez Ortaokul",
-            grade: "6",
-            interests: nil,
-            goals: nil
-        )
-        let eren = Child(
-            id: UUID(),
-            name: "Eren",
-            birthDate: "2020-01-04",
-            school: "Kemal Türkler İlkokulu",
-            grade: "1",
-            interests: nil,
-            goals: nil
-        )
-        children = [nehir, eren]
-        tasks = [
-            FamilyTask(
-                id: UUID(),
-                title: "Okul çantasını hazırla",
-                details: nil,
-                visibility: "ortak",
-                childId: nehir.id,
-                dueAt: nil
-            ),
-            FamilyTask(
-                id: UUID(),
-                title: "Diş fırçala",
-                details: nil,
-                visibility: "ortak",
-                childId: eren.id,
-                dueAt: nil
-            )
-        ]
-        homework = []
-        reminders = []
-        events = []
-        calendar = []
-        routinesByChild = [
-            nehir.id.uuidString: [
-                RoutineItem(id: UUID(), title: "Kahvaltı", startsAt: "07:30", endsAt: nil, childId: nehir.id),
-                RoutineItem(id: UUID(), title: "Ödev saati", startsAt: "19:00", endsAt: nil, childId: nehir.id)
-            ],
-            eren.id.uuidString: [
-                RoutineItem(id: UUID(), title: "Kahvaltı", startsAt: "08:00", endsAt: nil, childId: eren.id),
-                RoutineItem(id: UUID(), title: "Uyku hazırlığı", startsAt: "20:30", endsAt: nil, childId: eren.id)
-            ]
-        ]
-    }
 }

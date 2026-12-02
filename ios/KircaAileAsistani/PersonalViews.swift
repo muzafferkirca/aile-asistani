@@ -10,8 +10,7 @@ struct CalendarTab: View {
             List {
                 Section("Aile takvimi") {
                     if store.calendar.isEmpty {
-                        Text("Kayıt yok.")
-                            .foregroundStyle(.secondary)
+                        Text("Kayıt yok.").foregroundStyle(.secondary)
                     }
                     ForEach(store.calendar) { event in
                         VStack(alignment: .leading, spacing: 4) {
@@ -75,7 +74,7 @@ struct MineView: View {
                         title = ""
                         remindAt = Date().addingTimeInterval(60 * 5)
                     }
-                    Text("Eklenince yerel bildirim zamanlanır. Bildirimler kapalıysa veya izin yoksa uyarı gitmez.")
+                    Text("Eklenince yerel bildirim zamanlanır.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -98,22 +97,44 @@ struct MoreView: View {
         @Bindable var store = store
         NavigationStack {
             List {
-                Section("Bildirim") {
+                Section("Aile araçları") {
+                    NavigationLink {
+                        ParentLineView()
+                    } label: {
+                        labeled("Bizim hattımız", "İkiniz yazın; bu telefonda saklanır")
+                    }
                     NavigationLink {
                         NotificationSettingsView()
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Bildirimler")
-                            Text("Tür, sessiz saat, izin, deneme")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
+                        labeled("Bildirimler", "Tür, sessiz saat, izin, deneme")
                     }
+                    NavigationLink {
+                        LookSettingsView()
+                    } label: {
+                        labeled("Görünüm", "Tema ve yazı boyutu")
+                    }
+                    NavigationLink {
+                        AskAIView()
+                    } label: {
+                        labeled("AI'ya sor", "Ücretsiz yardımcı; sen eklemeden görev olmaz")
+                    }
+                    NavigationLink {
+                        EducationView()
+                    } label: {
+                        labeled("Eğitim", "Günlük görev ve haftalık kelime")
+                    }
+                    NavigationLink {
+                        ReportView()
+                    } label: {
+                        labeled("Rapor", "Bugünün tamamlanan ve açık işleri")
+                    }
+                }
+                Section("Bildirim tercihi") {
                     Toggle("Ortak görevleri haber ver", isOn: $store.sharedTaskAlerts)
                         .onChange(of: store.sharedTaskAlerts) { _, _ in
                             store.saveNotify()
                         }
-                    Text("Yerel bildirim kullanılır. Odak ve sessiz anahtar uyarıyı kesebilir. Saat uygulamasına alarm yazılmaz.")
+                    Text("Yerel bildirim kullanılır. Odak ve sessiz anahtar uyarıyı kesebilir.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -124,7 +145,7 @@ struct MoreView: View {
                 Section("Hakkında") {
                     LabeledContent("Uygulama", value: "Aile Asistanı")
                     LabeledContent("Sürüm", value: "1.0")
-                    Text("Bu sürüm native SwiftUI. Kayıtlar bu telefonda kalır.")
+                    Text("Native SwiftUI. Kayıtlar bu telefonda kalır.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -133,6 +154,15 @@ struct MoreView: View {
             .confirmationDialog("Bu telefondan çıkılsın mı?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Çıkış", role: .destructive) { store.signOut() }
             }
+        }
+    }
+
+    private func labeled(_ title: String, _ meta: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(meta)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -178,16 +208,14 @@ struct ChildModeView: View {
             Section("Rutin") {
                 let routines = store.routines(for: child.id)
                 if routines.isEmpty {
-                    Text("Bu çocuk için rutin yok.")
-                        .foregroundStyle(.secondary)
+                    Text("Bu çocuk için rutin yok.").foregroundStyle(.secondary)
                 }
                 ForEach(routines) { item in
                     HStack {
                         Text(item.title)
                         Spacer()
                         if let start = item.startsAt {
-                            Text(String(start.prefix(5)))
-                                .foregroundStyle(.secondary)
+                            Text(String(start.prefix(5))).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -195,16 +223,14 @@ struct ChildModeView: View {
             Section("Görev") {
                 let mine = store.tasks.filter { $0.childId == child.id }
                 if mine.isEmpty {
-                    Text("Görev yok.")
-                        .foregroundStyle(.secondary)
+                    Text("Görev yok.").foregroundStyle(.secondary)
                 }
                 ForEach(mine) { task in
                     HStack {
                         Text(task.title)
                         Spacer()
                         if store.status(for: task) == "tamamlandi" {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(child.tint)
+                            Image(systemName: "checkmark").foregroundStyle(child.tint)
                         } else {
                             Button("Bitti") {
                                 store.complete(task: task, childId: child.id)
@@ -223,17 +249,13 @@ struct ChildModeView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(setting ? "Bu çocuk için 4 haneli PIN belirle. PIN telefonda kalır." : "PIN")
                 .foregroundStyle(.secondary)
-            SecureField("PIN", text: $pin)
-                .keyboardType(.numberPad)
+            SecureField("PIN", text: $pin).keyboardType(.numberPad)
             if setting {
-                SecureField("PIN tekrar", text: $pinAgain)
-                    .keyboardType(.numberPad)
+                SecureField("PIN tekrar", text: $pinAgain).keyboardType(.numberPad)
             }
-            Button(setting ? "Kaydet" : "Gir") {
-                submit(setting: setting)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(child.tint)
+            Button(setting ? "Kaydet" : "Gir") { submit(setting: setting) }
+                .buttonStyle(.borderedProminent)
+                .tint(child.tint)
             if !note.isEmpty {
                 Text(note).font(.footnote).foregroundStyle(.red)
             }
