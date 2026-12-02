@@ -34,6 +34,9 @@ struct WebAppView: UIViewRepresentable {
                     });
                   }
                 };
+                document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+                document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+                document.addEventListener('gestureend', function (e) { e.preventDefault(); }, { passive: false });
                 """,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
@@ -43,10 +46,23 @@ struct WebAppView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
-        webView.scrollView.keyboardDismissMode = .interactive
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.allowsBackForwardNavigationGestures = false
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.95, green: 0.94, blue: 0.91, alpha: 1)
+
+        let scroll = webView.scrollView
+        scroll.delegate = context.coordinator
+        scroll.keyboardDismissMode = .interactive
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.bounces = false
+        scroll.alwaysBounceVertical = false
+        scroll.alwaysBounceHorizontal = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 1
+        scroll.pinchGestureRecognizer?.isEnabled = false
+        scroll.isScrollEnabled = false
+
         context.coordinator.webView = webView
         context.coordinator.load(into: webView)
         return webView
@@ -54,19 +70,29 @@ struct WebAppView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIScrollViewDelegate {
         weak var webView: WKWebView?
 
         func load(into webView: WKWebView) {
             guard let url = Self.webIndexURL() else {
                 let listed = (try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.bundlePath))?.joined(separator: ", ") ?? "bos"
                 webView.loadHTMLString(
-                    "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='font: -apple-system-body; padding:24px'><h1>Aile Asistanı</h1><p>Arayüz pakete girmedi. Yeni TestFlight sürümünü yükle.</p><p style='color:#666;font-size:12px'>\(listed)</p></body>",
+                    "<meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'><body style='font: -apple-system-body; padding:24px'><h1>Aile Asistanı</h1><p>Arayüz pakete girmedi. Yeni TestFlight sürümünü yükle.</p><p style='color:#666;font-size:12px'>\(listed)</p></body>",
                     baseURL: nil
                 )
                 return
             }
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+            nil
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            if scrollView.contentOffset.x != 0 {
+                scrollView.contentOffset.x = 0
+            }
         }
 
         private static func webIndexURL() -> URL? {
