@@ -79,12 +79,15 @@ enum AIAssistant {
 
         var errorDescription: String? {
             switch self {
-            case .short: "Bir soru yaz."
-            case .failed: "Cevap alınamadı."
+            case .short:
+                return "Bir soru yaz."
+            case .failed:
+                return "Cevap alınamadı."
             case .rateLimited(let wait):
                 if let wait { return "Ücretsiz sınır doldu. \(wait) sn sonra tekrar dene." }
                 return "Ücretsiz sınır doldu. Biraz sonra tekrar dene."
-            case .shortList: "Liste kısa geldi. Bir kez daha dene."
+            case .shortList:
+                return "Liste kısa geldi. Bir kez daha dene."
             }
         }
     }
