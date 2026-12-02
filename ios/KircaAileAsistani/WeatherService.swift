@@ -112,7 +112,6 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
         if code >= 95 { return [(0.22, 0.28, 0.40), (0.42, 0.48, 0.58)] }
         return [(0.58, 0.68, 0.82), (0.80, 0.86, 0.92)]
     }
-}
 
     private func errorInfo(place: String) -> WeatherInfo {
         WeatherInfo(at: Date().timeIntervalSince1970, place: place, temp: 0, feels: 0, wind: 0, rain: 0, label: "", code: 0, isDay: true, error: true)
