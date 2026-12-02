@@ -44,6 +44,16 @@ final class LocalAppStore {
     private let sharedAlertsKey = "native.sharedTaskAlerts"
     private let hatKey = "native.hat"
     private let nameKey = "native.displayName"
+    private let customBackgroundFile = "custom-background.bin"
+
+    var customBackgroundData: Data? {
+        try? Data(contentsOf: customBackgroundURL)
+    }
+
+    private var customBackgroundURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(customBackgroundFile)
+    }
 
     static let introPages: [(String, String)] = [
         ("Bugün", "Günün görevleri, hava ve hatırlatmalar tek ekranda."),
@@ -64,6 +74,7 @@ final class LocalAppStore {
            let decoded = try? JSONDecoder().decode(LookSettings.self, from: data) {
             look = decoded
         }
+        applyListChrome()
         if let data = defaults.data(forKey: hatKey),
            let decoded = try? JSONDecoder().decode([HatMessage].self, from: data) {
             hat = decoded
@@ -335,6 +346,29 @@ final class LocalAppStore {
         if let data = try? JSONEncoder().encode(look) {
             defaults.set(data, forKey: lookKey)
         }
+        applyListChrome()
+    }
+
+    func setCustomBackground(_ data: Data) {
+        let capped = data.count > 8_000_000 ? (UIImage(data: data)?.jpegData(compressionQuality: 0.82) ?? data) : data
+        try? capped.write(to: customBackgroundURL, options: .atomic)
+        look.backgroundMode = BackgroundMode.image.rawValue
+        look.skyBackground = true
+        saveLook()
+    }
+
+    func clearCustomBackground() {
+        try? FileManager.default.removeItem(at: customBackgroundURL)
+        if look.backgroundMode == BackgroundMode.image.rawValue {
+            look.backgroundMode = BackgroundMode.weather.rawValue
+        }
+        saveLook()
+    }
+
+    func applyListChrome() {
+        let clear = look.usesCustomBackground
+        UITableView.appearance().backgroundColor = clear ? .clear : .systemBackground
+        UICollectionView.appearance().backgroundColor = clear ? .clear : .systemBackground
     }
 
     func saveDisplayName(_ name: String) {

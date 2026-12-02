@@ -39,15 +39,24 @@ struct RootView: View {
     @Environment(LocalAppStore.self) private var store
 
     var body: some View {
-        Group {
-            switch store.phase {
-            case .intro:
-                IntroView()
-            case .login:
-                LoginView()
-            case .ready:
-                MainTabView()
+        ZStack {
+            if store.look.usesCustomBackground {
+                AppBackgroundLayer()
             }
+            Group {
+                switch store.phase {
+                case .intro:
+                    IntroView()
+                case .login:
+                    LoginView()
+                case .ready:
+                    MainTabView()
+                }
+            }
+        }
+        .onAppear { store.applyListChrome() }
+        .onChange(of: store.look.backgroundMode) { _, _ in
+            store.applyListChrome()
         }
     }
 }

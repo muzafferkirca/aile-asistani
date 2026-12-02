@@ -32,6 +32,7 @@ struct CalendarTab: View {
                     }
                 }
             }
+            .clearChrome(when: store.look.usesCustomBackground)
             .navigationTitle("Takvim")
         }
     }
@@ -84,6 +85,7 @@ struct MineView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .clearChrome(when: store.look.usesCustomBackground)
             .navigationTitle("Benim")
         }
     }
@@ -111,7 +113,7 @@ struct MoreView: View {
                     NavigationLink {
                         LookSettingsView()
                     } label: {
-                        labeled("Görünüm", "Tema, yazı ve gökyüzü arka planı")
+                        labeled("Görünüm", "Hava animasyonu, gradyan veya kendi görselin")
                     }
                     NavigationLink {
                         AskAIView()
@@ -150,6 +152,7 @@ struct MoreView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .clearChrome(when: store.look.usesCustomBackground)
             .navigationTitle("Diğer")
             .confirmationDialog("Bu telefondan çıkılsın mı?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Çıkış", role: .destructive) { store.signOut() }

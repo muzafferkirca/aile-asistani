@@ -2,6 +2,8 @@ import SwiftUI
 import PhotosUI
 
 struct MainTabView: View {
+    @Environment(LocalAppStore.self) private var store
+
     var body: some View {
         TabView {
             TodayView()
@@ -15,6 +17,7 @@ struct MainTabView: View {
             MoreView()
                 .tabItem { Label("Diğer", systemImage: "ellipsis.circle") }
         }
+        .toolbarBackground(store.look.usesCustomBackground ? .hidden : .automatic, for: .tabBar)
     }
 }
 
@@ -134,13 +137,7 @@ struct TodayView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .scrollContentBackground(store.look.skyBackground ? .hidden : .automatic)
-            .background {
-                if store.look.skyBackground {
-                    SkyBackdrop(weather: store.weather)
-                        .ignoresSafeArea()
-                }
-            }
+            .clearChrome(when: store.look.usesCustomBackground)
             .navigationTitle("Bugün")
             .refreshable {
                 await store.refreshWeatherIfNeeded(force: true)
@@ -205,19 +202,6 @@ struct TodayView: View {
             } else {
                 Text("Hava alınıyor…").foregroundStyle(.secondary)
             }
-        }
-    }
-
-    struct SkyBackdrop: View {
-        let weather: WeatherInfo?
-
-        var body: some View {
-            let rgb = WeatherService.skyRGB(code: weather?.code ?? 2, isDay: weather?.isDay ?? true)
-            LinearGradient(
-                colors: rgb.map { Color(red: $0.0, green: $0.1, blue: $0.2) },
-                startPoint: .top,
-                endPoint: .bottom
-            )
         }
     }
 
@@ -300,6 +284,7 @@ struct ChildrenView: View {
                 }
             }
             .environment(\.editMode, .constant(editingList ? .active : .inactive))
+            .clearChrome(when: store.look.usesCustomBackground)
             .navigationTitle("Aile")
             .navigationDestination(for: Child.self) { child in
                 ChildEditor(child: child)

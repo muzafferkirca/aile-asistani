@@ -137,15 +137,30 @@ struct HatMessage: Codable, Identifiable, Hashable {
 struct LookSettings: Codable, Hashable {
     var theme: String = "light"
     var textSize: String = "normal"
+    /// weather | gradient | image | off
+    var backgroundMode: String = "weather"
+    var gradientTop: String = "73B8FA"
+    var gradientBottom: String = "C7E6FF"
+    /// Kept for older installs; maps into backgroundMode when decoding.
     var skyBackground: Bool = true
 
     enum CodingKeys: String, CodingKey {
-        case theme, textSize, skyBackground
+        case theme, textSize, backgroundMode, gradientTop, gradientBottom, skyBackground
     }
 
-    init(theme: String = "light", textSize: String = "normal", skyBackground: Bool = true) {
+    init(
+        theme: String = "light",
+        textSize: String = "normal",
+        backgroundMode: String = "weather",
+        gradientTop: String = "73B8FA",
+        gradientBottom: String = "C7E6FF",
+        skyBackground: Bool = true
+    ) {
         self.theme = theme
         self.textSize = textSize
+        self.backgroundMode = backgroundMode
+        self.gradientTop = gradientTop
+        self.gradientBottom = gradientBottom
         self.skyBackground = skyBackground
     }
 
@@ -153,7 +168,18 @@ struct LookSettings: Codable, Hashable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         theme = try container.decodeIfPresent(String.self, forKey: .theme) ?? "light"
         textSize = try container.decodeIfPresent(String.self, forKey: .textSize) ?? "normal"
+        gradientTop = try container.decodeIfPresent(String.self, forKey: .gradientTop) ?? "73B8FA"
+        gradientBottom = try container.decodeIfPresent(String.self, forKey: .gradientBottom) ?? "C7E6FF"
         skyBackground = try container.decodeIfPresent(Bool.self, forKey: .skyBackground) ?? true
+        if let mode = try container.decodeIfPresent(String.self, forKey: .backgroundMode) {
+            backgroundMode = mode
+        } else {
+            backgroundMode = skyBackground ? "weather" : "off"
+        }
+    }
+
+    var usesCustomBackground: Bool {
+        backgroundMode != "off"
     }
 }
 

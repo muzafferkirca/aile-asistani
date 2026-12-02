@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 struct AskAIView: View {
@@ -388,28 +389,119 @@ struct ParentLineView: View {
 
 struct LookSettingsView: View {
     @Environment(LocalAppStore.self) private var store
+    @State private var photoItem: PhotosPickerItem?
+    @State private var topColor = Color(red: 0.45, green: 0.72, blue: 0.98)
+    @State private var bottomColor = Color(red: 0.78, green: 0.90, blue: 1.0)
 
     var body: some View {
         @Bindable var store = store
         Form {
-            Picker("Tema", selection: $store.look.theme) {
-                Text("Kâğıt").tag("light")
-                Text("Mor kart").tag("violet")
-                Text("Koyu").tag("dark")
+            Section("Tema") {
+                Picker("Tema", selection: $store.look.theme) {
+                    Text("Kâğıt").tag("light")
+                    Text("Mor kart").tag("violet")
+                    Text("Koyu").tag("dark")
+                }
+                Picker("Yazı", selection: $store.look.textSize) {
+                    Text("Normal").tag("normal")
+                    Text("Büyük").tag("large")
+                }
             }
-            Picker("Yazı", selection: $store.look.textSize) {
-                Text("Normal").tag("normal")
-                Text("Büyük").tag("large")
+
+            Section("Arka plan") {
+                Picker("Mod", selection: $store.look.backgroundMode) {
+                    ForEach(BackgroundMode.allCases) { mode in
+                        Text(mode.title).tag(mode.rawValue)
+                    }
+                }
+                .pickerStyle(.inline)
+
+                Text(backgroundHelp)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            Toggle("Havaya göre gökyüzü arka planı", isOn: $store.look.skyBackground)
-            Text("Açıkken Bugün ekranı hava koduna göre gökyüzü rengine bürünür.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+
+            if store.look.backgroundMode == BackgroundMode.gradient.rawValue {
+                Section("Renk geçişi") {
+                    ColorPicker("Üst renk", selection: $topColor, supportsOpacity: false)
+                    ColorPicker("Alt renk", selection: $bottomColor, supportsOpacity: false)
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(
+                            LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom)
+                        )
+                        .frame(height: 88)
+                }
+            }
+
+            if store.look.backgroundMode == BackgroundMode.image.rawValue {
+                Section("Kendi görselin") {
+                    PhotosPicker(selection: $photoItem, matching: .any(of: [.images, .screenshots])) {
+                        Label(
+                            store.customBackgroundData == nil ? "Fotoğraf veya GIF seç" : "Görseli değiştir",
+                            systemImage: "photo.on.rectangle"
+                        )
+                    }
+                    if store.customBackgroundData != nil {
+                        Button("Görseli kaldır", role: .destructive) {
+                            store.clearCustomBackground()
+                        }
+                    }
+                    Text("Sabit durur, kaydırmaz. GIF seçersen döngüde oynar.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if store.look.backgroundMode == BackgroundMode.weather.rawValue {
+                Section("Önizleme") {
+                    WeatherMotionBackground(weather: store.weather)
+                        .frame(height: 140)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .listRowInsets(EdgeInsets())
+                    Text("Açık, bulut, yağmur, kar, fırtına, sis ve gece için ayrı döngü.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .navigationTitle("Görünüm")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: store.look) { _, _ in
+        .onAppear {
+            topColor = Color(hex: store.look.gradientTop) ?? topColor
+            bottomColor = Color(hex: store.look.gradientBottom) ?? bottomColor
+        }
+        .onChange(of: store.look) { _, value in
+            store.look.skyBackground = value.backgroundMode != BackgroundMode.off.rawValue
             store.saveLook()
+        }
+        .onChange(of: topColor) { _, value in
+            store.look.gradientTop = value.hexString()
+            store.saveLook()
+        }
+        .onChange(of: bottomColor) { _, value in
+            store.look.gradientBottom = value.hexString()
+            store.saveLook()
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    store.setCustomBackground(data)
+                }
+            }
+        }
+    }
+
+    private var backgroundHelp: String {
+        switch BackgroundMode(rawValue: store.look.backgroundMode) ?? .weather {
+        case .weather:
+            return "Hava durumuna göre tüm uygulamada sabit animasyonlu gökyüzü."
+        case .gradient:
+            return "Seçtiğin iki renk tüm uygulamada sabit geçiş yapar."
+        case .image:
+            return "Galeriden fotoğraf veya GIF; içerik kayarken arka plan sabit kalır."
+        case .off:
+            return "Sistem arka planı kullanılır."
         }
     }
 }
