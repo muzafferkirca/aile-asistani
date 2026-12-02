@@ -58,11 +58,25 @@ struct WebAppView: UIViewRepresentable {
         weak var webView: WKWebView?
 
         func load(into webView: WKWebView) {
-            guard let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") else {
-                webView.loadHTMLString("<p>Aile Asistanı arayüzü pakette bulunamadı.</p>", baseURL: nil)
+            guard let url = Self.webIndexURL() else {
+                let listed = (try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.bundlePath))?.joined(separator: ", ") ?? "bos"
+                webView.loadHTMLString(
+                    "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='font: -apple-system-body; padding:24px'><h1>Aile Asistanı</h1><p>Arayüz pakete girmedi. Yeni TestFlight sürümünü yükle.</p><p style='color:#666;font-size:12px'>\(listed)</p></body>",
+                    baseURL: nil
+                )
                 return
             }
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+
+        private static func webIndexURL() -> URL? {
+            let candidates: [URL?] = [
+                Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web"),
+                Bundle.main.resourceURL?.appendingPathComponent("Web/index.html"),
+                Bundle.main.bundleURL.appendingPathComponent("Web/index.html"),
+                Bundle.main.url(forResource: "index", withExtension: "html")
+            ]
+            return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

@@ -34,6 +34,15 @@ jobs:
           printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey.p8"
           echo "KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
 
+      - name: Verify Web UI sources
+        run: |
+          set -euo pipefail
+          test -f ios/KircaAileAsistani/Web/index.html
+          test -f ios/KircaAileAsistani/Web/icons/icon-180.png
+          test -f ios/KircaAileAsistani/WebAppView.swift
+          grep -q 'Copy Web UI' ios/KircaAileAsistani.xcodeproj/project.pbxproj
+          wc -c ios/KircaAileAsistani/Web/index.html
+
       - name: Archive
         run: |
           set -o pipefail
@@ -48,6 +57,21 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO
+
+      - name: Verify Web UI inside archive
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/Aile.xcarchive/Products/Applications/KircaAileAsistani.app"
+          test -d "$APP"
+          if [ ! -f "$APP/Web/index.html" ]; then
+            echo "::error::Web/index.html arşivde yok"
+            find "$APP" -maxdepth 3 -type f | sort
+            exit 1
+          fi
+          SIZE=$(wc -c < "$APP/Web/index.html")
+          echo "Archive Web/index.html bytes=$SIZE"
+          test "$SIZE" -gt 10000
+          test -f "$APP/Web/icons/icon-180.png"
 
       - name: Upload to TestFlight
         run: |

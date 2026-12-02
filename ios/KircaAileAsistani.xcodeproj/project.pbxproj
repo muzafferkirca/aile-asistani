@@ -50,6 +50,7 @@
 			buildPhases = (
 				B10000000000000000000006 /* Sources */,
 				B10000000000000000000003 /* Frameworks */,
+				B10000000000000000000010 /* Copy Web UI */,
 				B10000000000000000000007 /* Resources */,
 			);
 			buildRules = (
@@ -105,6 +106,37 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B10000000000000000000010 /* Copy Web UI */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/KircaAileAsistani/Web/index.html",
+				"$(SRCROOT)/KircaAileAsistani/Web/manifest.webmanifest",
+				"$(SRCROOT)/KircaAileAsistani/Web/icons/icon-180.png",
+				"$(SRCROOT)/KircaAileAsistani/Web/icons/icon-512.png",
+			);
+			name = "Copy Web UI";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/index.html",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/manifest.webmanifest",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/icons/icon-180.png",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/icons/icon-512.png",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nWEB_SRC=\"${SRCROOT}/KircaAileAsistani/Web\"\nWEB_DST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Web\"\nif [ ! -f \"${WEB_SRC}/index.html\" ]; then\n  echo \"error: Web/index.html eksik: ${WEB_SRC}\"\n  ls -la \"${SRCROOT}/KircaAileAsistani\" || true\n  exit 1\nfi\nrm -rf \"${WEB_DST}\"\nmkdir -p \"${WEB_DST}/icons\"\ncp \"${WEB_SRC}/index.html\" \"${WEB_DST}/index.html\"\ncp \"${WEB_SRC}/manifest.webmanifest\" \"${WEB_DST}/manifest.webmanifest\"\ncp \"${WEB_SRC}/icons/icon-180.png\" \"${WEB_DST}/icons/icon-180.png\"\ncp \"${WEB_SRC}/icons/icon-512.png\" \"${WEB_DST}/icons/icon-512.png\"\ntest -f \"${WEB_DST}/index.html\"\necho \"Web UI kopyalandi: ${WEB_DST}\"\nls -la \"${WEB_DST}\" \"${WEB_DST}/icons\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B10000000000000000000006 /* Sources */ = {
