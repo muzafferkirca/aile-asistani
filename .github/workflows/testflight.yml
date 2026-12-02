@@ -1,8 +1,14 @@
 name: TestFlight
 
-# GitHub › Actions › TestFlight › Run workflow
-# Repository secrets: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY
+# main'e ios/phone değişikliği gelince otomatik; elle de çalıştırılabilir.
+# Secrets: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY
 on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "phone/**"
+      - ".github/workflows/testflight.yml"
   workflow_dispatch:
 
 jobs:
