@@ -72,6 +72,7 @@ struct AppBackgroundLayer: View {
                 fallbackWeather
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
@@ -308,10 +309,19 @@ struct ClearChromeModifier: ViewModifier {
     let enabled: Bool
 
     func body(content: Content) -> some View {
-        content
-            .scrollContentBackground(enabled ? .hidden : .automatic)
-            .toolbarBackground(enabled ? .hidden : .automatic, for: .navigationBar)
-            .toolbarBackground(enabled ? .hidden : .automatic, for: .tabBar)
+        if enabled {
+            ZStack {
+                AppBackgroundLayer()
+                content
+                    .scrollContentBackground(.hidden)
+                    .listRowBackground(Rectangle().fill(.ultraThinMaterial))
+            }
+            .toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            content
+                .scrollContentBackground(.automatic)
+                .toolbarBackground(.automatic, for: .navigationBar)
+        }
     }
 }
 
@@ -320,11 +330,15 @@ extension View {
         modifier(ClearChromeModifier(enabled: enabled))
     }
 
-    func softRowBackground(when enabled: Bool) -> some View {
-        listRowBackground(
-            enabled
-                ? Color(.systemBackground).opacity(0.78)
-                : Color(.systemBackground)
-        )
+    @ViewBuilder
+    func appBackdrop(enabled: Bool) -> some View {
+        if enabled {
+            ZStack {
+                AppBackgroundLayer()
+                self
+            }
+        } else {
+            self
+        }
     }
 }

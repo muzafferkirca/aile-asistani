@@ -47,6 +47,7 @@ struct NotificationSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle("Bildirimler")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: store.notify) { _, _ in

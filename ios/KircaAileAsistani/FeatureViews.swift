@@ -41,6 +41,7 @@ struct AskAIView: View {
                 }
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle("AI'ya sor")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -195,6 +196,7 @@ struct EducationView: View {
                 }
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle("Eğitim")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -294,6 +296,7 @@ struct PlanDetailView: View {
                         }
                     }
                 }
+                .clearChrome(when: store.look.usesCustomBackground)
                 .navigationTitle(plan.title)
                 .navigationBarTitleDisplayMode(.inline)
             } else {
@@ -321,6 +324,7 @@ struct ParentLineView: View {
                         }
                 }
             }
+            .clearChrome(when: store.look.usesCustomBackground)
             .frame(maxHeight: 160)
 
             ScrollViewReader { proxy in
@@ -356,6 +360,7 @@ struct ParentLineView: View {
             }
             .padding()
         }
+        .appBackdrop(enabled: store.look.usesCustomBackground)
         .navigationTitle("Bizim hattımız")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { name = store.displayName }
@@ -464,6 +469,7 @@ struct LookSettingsView: View {
                 }
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle("Görünüm")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -548,6 +554,7 @@ struct ReportView: View {
                 }
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle("Rapor")
         .navigationBarTitleDisplayMode(.inline)
     }

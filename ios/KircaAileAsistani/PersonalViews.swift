@@ -191,6 +191,7 @@ struct ChildModeView: View {
                     pinGate(setting: true)
                 }
             }
+            .appBackdrop(enabled: store.look.usesCustomBackground)
             .navigationTitle(child.name)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -246,6 +247,7 @@ struct ChildModeView: View {
                 Text(note).foregroundStyle(.red)
             }
         }
+        .clearChrome(when: store.look.usesCustomBackground)
     }
 
     private func pinGate(setting: Bool) -> some View {

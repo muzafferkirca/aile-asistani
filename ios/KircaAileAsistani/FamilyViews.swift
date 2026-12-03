@@ -321,6 +321,7 @@ struct ChildrenView: View {
                         TextField("Okul", text: $newSchool)
                         TextField("Sınıf", text: $newGrade)
                     }
+                    .clearChrome(when: store.look.usesCustomBackground)
                     .navigationTitle("Çocuk ekle")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -343,6 +344,13 @@ struct ChildrenView: View {
                                 showAdd = false
                             }
                         }
+                    }
+                }
+                .presentationBackground {
+                    if store.look.usesCustomBackground {
+                        AppBackgroundLayer()
+                    } else {
+                        Color(.systemBackground)
                     }
                 }
             }
@@ -481,6 +489,7 @@ struct ChildEditor: View {
             }
             .disabled(child.name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
+        .clearChrome(when: store.look.usesCustomBackground)
         .navigationTitle(child.name)
         .onAppear {
             child.ensureTerms()

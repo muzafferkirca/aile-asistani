@@ -369,6 +369,61 @@ final class LocalAppStore {
         let clear = look.usesCustomBackground
         UITableView.appearance().backgroundColor = clear ? .clear : .systemBackground
         UICollectionView.appearance().backgroundColor = clear ? .clear : .systemBackground
+
+        let navigation = UINavigationBarAppearance()
+        let tab = UITabBarAppearance()
+        if clear {
+            navigation.configureWithTransparentBackground()
+            tab.configureWithTransparentBackground()
+        } else {
+            navigation.configureWithDefaultBackground()
+            tab.configureWithDefaultBackground()
+        }
+        UINavigationBar.appearance().standardAppearance = navigation
+        UINavigationBar.appearance().scrollEdgeAppearance = navigation
+        UINavigationBar.appearance().compactAppearance = navigation
+        UITabBar.appearance().standardAppearance = tab
+        UITabBar.appearance().scrollEdgeAppearance = tab
+
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.backgroundColor = clear ? .clear : .systemBackground
+                paintChrome(clear: clear, navigation: navigation, tab: tab, in: window)
+            }
+        }
+    }
+
+    private func paintChrome(clear: Bool, navigation: UINavigationBarAppearance, tab: UITabBarAppearance, in view: UIView) {
+        if let bar = view as? UINavigationBar {
+            bar.standardAppearance = navigation
+            bar.scrollEdgeAppearance = navigation
+            bar.compactAppearance = navigation
+            bar.isTranslucent = true
+        }
+        if let bar = view as? UITabBar {
+            bar.standardAppearance = tab
+            bar.scrollEdgeAppearance = tab
+            bar.isTranslucent = true
+        }
+        if clear {
+            if let collection = view as? UICollectionView {
+                collection.backgroundColor = .clear
+                collection.backgroundView = nil
+            }
+            if let table = view as? UITableView {
+                table.backgroundColor = .clear
+                table.backgroundView = nil
+            }
+            let name = NSStringFromClass(type(of: view))
+            if name.contains("Background") || name.contains("LayoutContainer") {
+                view.backgroundColor = .clear
+                view.isOpaque = false
+            }
+        }
+        for subview in view.subviews {
+            paintChrome(clear: clear, navigation: navigation, tab: tab, in: subview)
+        }
     }
 
     func saveDisplayName(_ name: String) {

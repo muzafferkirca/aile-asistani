@@ -54,9 +54,13 @@ struct RootView: View {
                 }
             }
         }
-        .onAppear { store.applyListChrome() }
+        .onAppear {
+            store.applyListChrome()
+            DispatchQueue.main.async { store.applyListChrome() }
+        }
         .onChange(of: store.look.backgroundMode) { _, _ in
             store.applyListChrome()
+            DispatchQueue.main.async { store.applyListChrome() }
         }
     }
 }
