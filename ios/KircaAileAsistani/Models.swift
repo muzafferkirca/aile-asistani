@@ -217,13 +217,27 @@ struct Homework: Codable, Identifiable, Hashable {
     var lessonName: String?
     var childId: UUID
     var dueOn: String?
+    var detail: String? = nil
+    var done: Bool? = nil
+    var doneOn: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title
+        case id, title, detail, done
         case lessonName = "lesson_name"
         case childId = "child_id"
         case dueOn = "due_on"
+        case doneOn = "done_on"
     }
+}
+
+struct DoneEntry: Codable, Identifiable, Hashable {
+    let id: UUID
+    var date: String
+    var refId: UUID
+    var kind: String
+    var title: String
+    var childId: UUID?
+    var note: String
 }
 
 struct RoutineItem: Codable, Identifiable, Hashable {

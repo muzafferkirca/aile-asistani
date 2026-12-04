@@ -114,7 +114,7 @@ struct EducationView: View {
     var body: some View {
         Form {
             Section {
-                Text("Liste sınıfa göre hazırlanır. İsim ve okul gitmez. Seçtiğin günlerde aynı saatte tekrar eder.")
+                Text("Liste sınıfa göre hazırlanır. İsim ve okul gitmez. Aynı kelime bu çocuğa bir daha yazılmaz. Seçtiğin günlerde aynı saatte tekrar eder.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -522,7 +522,7 @@ struct ReportView: View {
                 LabeledContent("Açık görev", value: "\(store.openTaskCount())")
             }
             Section("Açık ödev") {
-                let open = store.homework
+                let open = store.homework.filter { $0.done != true }
                 if open.isEmpty {
                     Text("Açık ödev yok.").foregroundStyle(.secondary)
                 }
@@ -530,6 +530,20 @@ struct ReportView: View {
                     VStack(alignment: .leading) {
                         Text(item.title)
                         Text(store.childName(item.childId))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("Tamamlanan") {
+                if store.doneLog.isEmpty {
+                    Text("Henüz işaretlenen iş yok. İşaretlenince bu listede kalır.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(store.doneLog.sorted { $0.date > $1.date }) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title)
+                        Text("\(Istanbul.displayDate(item.date)) · \(store.childName(item.childId)) · \(item.note)")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

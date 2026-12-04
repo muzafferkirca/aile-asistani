@@ -121,14 +121,14 @@ struct MoreView: View {
                         labeled("AI'ya sor", "Ücretsiz yardımcı; sen eklemeden görev olmaz")
                     }
                     NavigationLink {
-                        EducationView()
+                        WeeklyProgramView()
                     } label: {
-                        labeled("Eğitim", "Saatli tekrar, gün seçimi, kelime")
+                        labeled("Haftalık program", "Gün gün iş, kelime, ödev ve A4")
                     }
                     NavigationLink {
                         ReportView()
                     } label: {
-                        labeled("Rapor", "Bugünün tamamlanan ve açık işleri")
+                        labeled("Rapor", "Tamamlanan işler burada kalır")
                     }
                 }
                 Section("Bildirim tercihi") {

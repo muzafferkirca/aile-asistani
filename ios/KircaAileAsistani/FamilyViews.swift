@@ -97,20 +97,30 @@ struct TodayView: View {
                 }
 
                 Section("Ödev") {
-                    if store.homework.isEmpty {
+                    let open = store.homework.filter { $0.done != true }
+                    if open.isEmpty {
                         Text("Açık ödev yok.").foregroundStyle(.secondary)
                     }
-                    ForEach(store.homework) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                            Text("\(store.childName(item.childId)) · \(item.lessonName ?? "Ders")")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            if let due = item.dueOn {
-                                Text(Istanbul.displayDate(due))
+                    ForEach(open) { item in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.title)
+                                Text("\(store.childName(item.childId)) · \(item.lessonName ?? "Ders")")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
+                                if let due = item.dueOn {
+                                    Text(Istanbul.displayDate(due))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
+                            Spacer(minLength: 8)
+                            Button {
+                                store.toggleHomework(item.id)
+                            } label: {
+                                Image(systemName: "circle")
+                            }
+                            .buttonStyle(.borderless)
                         }
                     }
                 }

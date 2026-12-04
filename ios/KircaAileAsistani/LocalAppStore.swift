@@ -29,6 +29,8 @@ final class LocalAppStore {
     var routinesByChild: [String: [RoutineItem]] = [:]
     var plans: [EducationPlan] = []
     var asks: [AskRecord] = []
+    var seenWords: [String: [String]] = [:]
+    var doneLog: [DoneEntry] = []
     var hat: [HatMessage] = []
     var weather: WeatherInfo?
     var notify = NotificationSettings()
@@ -176,6 +178,8 @@ final class LocalAppStore {
         routinesByChild = [:]
         plans = []
         asks = []
+        seenWords = [:]
+        doneLog = []
         weather = nil
         phase = .login
         message = nil
@@ -298,12 +302,63 @@ final class LocalAppStore {
         persist()
     }
 
-    func addHomework(title: String, childId: UUID, lesson: String, dueOn: String) {
+    func addHomework(title: String, childId: UUID, lesson: String, dueOn: String, detail: String) {
         homework.insert(
-            Homework(id: UUID(), title: title, lessonName: lesson, childId: childId, dueOn: dueOn),
+            Homework(
+                id: UUID(),
+                title: title,
+                lessonName: lesson,
+                childId: childId,
+                dueOn: dueOn,
+                detail: detail.isEmpty ? nil : detail,
+                done: false,
+                doneOn: ""
+            ),
             at: 0
         )
         persist()
+    }
+
+    func toggleHomework(_ id: UUID) {
+        guard let index = homework.firstIndex(where: { $0.id == id }) else { return }
+        let done = homework[index].done != true
+        homework[index].done = done
+        homework[index].doneOn = done ? Istanbul.todayString() : ""
+        recordDone(
+            refId: id,
+            kind: "odev",
+            title: homework[index].title,
+            childId: homework[index].childId,
+            note: "\(homework[index].lessonName ?? "Ders") · \(Istanbul.displayDate(homework[index].dueOn ?? ""))",
+            on: done
+        )
+        persist()
+    }
+
+    func deleteHomework(_ id: UUID) {
+        homework.removeAll { $0.id == id }
+        persist()
+    }
+
+    func recordDone(refId: UUID, kind: String, title: String, childId: UUID?, note: String, on: Bool) {
+        let today = Istanbul.todayString()
+        if on {
+            guard !doneLog.contains(where: { $0.refId == refId && $0.date == today }) else { return }
+            doneLog.append(
+                DoneEntry(
+                    id: UUID(),
+                    date: today,
+                    refId: refId,
+                    kind: kind,
+                    title: title,
+                    childId: childId,
+                    note: String(note.prefix(180))
+                )
+            )
+            if doneLog.count > 240 { doneLog.removeFirst(doneLog.count - 240) }
+        } else {
+            doneLog.removeAll { $0.refId == refId && $0.date == today }
+        }
     }
 
     func addReminder(title: String, remindAt: Date) {
@@ -480,7 +535,12 @@ final class LocalAppStore {
         guard let child = children.first(where: { $0.id == childId }) else {
             throw AIAssistant.AIError.failed
         }
-        let words = try await AIAssistant.createWords(grade: child.grade ?? "sınıf", count: count)
+        let words = try await AIAssistant.createWords(
+            grade: child.grade ?? "sınıf",
+            count: count,
+            avoid: knownWordKeys(childId: childId)
+        )
+        rememberWords(childId: childId, lines: words)
         return EducationPlan(
             id: UUID(),
             childId: childId,
@@ -528,7 +588,35 @@ final class LocalAppStore {
     func togglePlanDone(_ id: UUID) {
         guard let index = plans.firstIndex(where: { $0.id == id }) else { return }
         let today = Istanbul.todayString()
-        plans[index].doneOn = plans[index].doneOn == today ? "" : today
+        let done = plans[index].doneOn != today
+        plans[index].doneOn = done ? today : ""
+        let note = plans[index].words.prefix(6).joined(separator: " · ")
+        recordDone(
+            refId: id,
+            kind: plans[index].kind,
+            title: plans[index].title,
+            childId: plans[index].childId,
+            note: note,
+            on: done
+        )
+        persist()
+    }
+
+    func knownWordKeys(childId: UUID) -> [String] {
+        let live = plans.filter { $0.childId == childId && $0.kind == "kelime" }.flatMap(\.words)
+        rememberWords(childId: childId, lines: live)
+        return seenWords[childId.uuidString] ?? []
+    }
+
+    func rememberWords(childId: UUID, lines: [String]) {
+        let key = childId.uuidString
+        var list = seenWords[key] ?? []
+        for line in lines {
+            let word = AIAssistant.wordKey(line)
+            if !word.isEmpty && !list.contains(word) { list.append(word) }
+        }
+        if list.count > 400 { list.removeFirst(list.count - 400) }
+        seenWords[key] = list
         persist()
     }
 
@@ -542,8 +630,13 @@ final class LocalAppStore {
         guard let index = plans.firstIndex(where: { $0.id == id }) else { return }
         let childId = plans[index].childId
         guard let child = children.first(where: { $0.id == childId }) else { return }
-        let words = try await AIAssistant.createWords(grade: child.grade ?? "sınıf", count: max(3, plans[index].words.count))
+        let words = try await AIAssistant.createWords(
+            grade: child.grade ?? "sınıf",
+            count: max(3, plans[index].words.count),
+            avoid: knownWordKeys(childId: childId)
+        )
         plans[index].words = words
+        rememberWords(childId: childId, lines: words)
         plans[index].generatedAt = Date().timeIntervalSince1970
         persist()
     }
@@ -611,6 +704,8 @@ final class LocalAppStore {
         var routinesByChild: [String: [RoutineItem]]
         var plans: [EducationPlan]?
         var asks: [AskRecord]?
+        var seenWords: [String: [String]]?
+        var doneLog: [DoneEntry]?
     }
 
     @discardableResult
@@ -631,6 +726,8 @@ final class LocalAppStore {
         routinesByChild = snapshot.routinesByChild
         plans = snapshot.plans ?? []
         asks = snapshot.asks ?? []
+        seenWords = snapshot.seenWords ?? [:]
+        doneLog = snapshot.doneLog ?? []
         return true
     }
 
@@ -645,7 +742,9 @@ final class LocalAppStore {
             calendar: calendar,
             routinesByChild: routinesByChild,
             plans: plans,
-            asks: asks
+            asks: asks,
+            seenWords: seenWords,
+            doneLog: doneLog
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: snapshotKeyPrefix + userId.uuidString)

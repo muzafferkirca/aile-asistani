@@ -74,6 +74,19 @@ enum Istanbul {
         return formatter.string(from: date)
     }
 
+    static func currentWeek(from date: Date = Date()) -> [(name: String, iso: String, weekday: Int)] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let weekday = calendar.component(.weekday, from: date)
+        let back = (weekday + 5) % 7
+        let monday = calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: date)) ?? date
+        let names = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+        return (0..<7).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset, to: monday) ?? monday
+            return (names[offset], isoDate(from: day), calendar.component(.weekday, from: day))
+        }
+    }
+
     static func weekday(of date: Date = Date()) -> Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
