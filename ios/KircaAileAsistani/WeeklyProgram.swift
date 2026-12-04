@@ -99,7 +99,7 @@ enum ProgramPDF {
         }
 
         y = section("İngilizce", y: y + 8, margin: margin, width: width)
-        let words = dayPlans.filter { $0.kind == "kelime" }.flatMap { words(for: $0, dayISO: day.iso, week: week) }
+        let words = dayPlans.filter { $0.kind == "kelime" }.flatMap { dayLines(for: $0, dayISO: day.iso, week: week) }
         if words.isEmpty {
             y += text("Bu güne kelime düşmedi.", x: margin, y: y, width: width, font: .systemFont(ofSize: 12), color: .darkGray)
         }
@@ -120,7 +120,7 @@ enum ProgramPDF {
         _ = text("Bitti ________    Veli ________", x: margin, y: page.height - 56, width: width, font: .systemFont(ofSize: 12), color: .black)
     }
 
-    private static func words(
+    private static func dayLines(
         for plan: EducationPlan,
         dayISO: String,
         week: [(name: String, iso: String, weekday: Int)]
